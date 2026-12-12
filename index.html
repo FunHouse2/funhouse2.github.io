@@ -121,6 +121,8 @@ select option{color:#000;background:#fff}
 .tile.auto i{background:linear-gradient(145deg,#fff8dc,#e9c46a)}
 @keyframes fly{0%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.6)}}
 .tile.gone{visibility:hidden}
+.toast{position:absolute;left:50%;top:16px;z-index:5;transform:translate(-50%,-8px);opacity:0;pointer-events:none;transition:.25s;font:700 18px/1.2 var(--display);color:#1b0a10;background:linear-gradient(180deg,var(--gold-hi),var(--gold));padding:10px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.45);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translate(-50%,0)}
 .board .msg{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;background:#0d0206}
 
 aside{position:sticky;top:20px}
@@ -248,6 +250,7 @@ Elf
       <img id="poster" alt="">
       <div id="tiles" class="tiles"></div>
     </div>
+    <div id="toast" class="toast" role="status"></div>
   </div>
   <aside class="box">
     <p id="roundTxt"></p>
@@ -321,7 +324,7 @@ const TEXT = {
     dPause: 'Stops the clock and the automatic tiles. Press again to carry on.',
     dRandom: 'Opens one tile in a random place. Use it when players are stuck.',
     dTilesLeft: 'How many tiles still cover the picture. Fewer tiles means more of the picture is showing.',
-    dGuessed: 'Press when someone names the movie. The whole picture and the answer appear.',
+    dGuessed: 'Press when someone names the movie. The game goes straight to the next round and shows the answer at the top for a moment.', toastGuessed: 'Guessed: {a}',
     dReveal: 'Gives up on this round: shows the whole picture and the answer.',
     dNav: '"Next" goes to the next picture. "Back" returns to the one before.',
     hideHelp: 'Hide help', showHelp: 'Show help', secMovies: 'Your movies', secSettings: 'Game settings', secRounds: 'Rounds',
@@ -382,7 +385,7 @@ const TEXT = {
     dPause: 'Останавливает часы и авто-открытие плиток. Нажмите ещё раз, чтобы продолжить.',
     dRandom: 'Открывает одну плитку в случайном месте. Помогает, когда игроки застряли.',
     dTilesLeft: 'Сколько плиток ещё закрывает картинку. Чем их меньше, тем больше видно.',
-    dGuessed: 'Нажмите, когда кто-то назвал фильм. Появится вся картинка и ответ.',
+    dGuessed: 'Нажмите, когда кто-то назвал фильм. Игра сразу перейдёт к следующему раунду, а ответ ненадолго появится сверху.', toastGuessed: 'Угадали: {a}',
     dReveal: 'Сдаться в этом раунде: показать всю картинку и ответ.',
     dNav: '«Далее» — следующая картинка. «Назад» — предыдущая.',
     hideHelp: 'Скрыть подсказки', showHelp: 'Показать подсказки', secMovies: 'Ваши фильмы', secSettings: 'Настройки игры', secRounds: 'Раунды',
@@ -929,6 +932,19 @@ function crack(){
   }catch(e){}
 }
 
+const isKp = u => /avatars\.mds\.yandex\.net\/get-kinopoisk-image\/.+\/orig$/.test(u);
+const small = u => isKp(u) ? u.replace(/\/orig$/, '/800x') : u;
+const ready = new Set();
+function preload(u){
+  return new Promise(res => { const i = new Image(); i.onload = () => { ready.add(u); res(); }; i.onerror = res; i.src = u; });
+}
+let preloadRun = 0;
+async function preloadDeck(){
+  const run = ++preloadRun;
+  // quick versions of every round first, then the full-size ones
+  for(const pass of [small, u => u]) for(const m of deck){ if(run !== preloadRun) return; if(!ready.has(pass(m.url))) await preload(pass(m.url)); }
+}
+
 function startGame(){
   const dup = dupes();
   deck = items.filter((it, i) => playable(it) && !dup[i]).map(it => {
@@ -938,7 +954,7 @@ function startGame(){
   if(!deck.length){ setStatus(() => t('nothing')); return; }
   if($('#shuffle').checked) for(let i = deck.length-1; i > 0; i--){ const j = Math.random()*(i+1)|0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
   awarded = {}; cur = 0; save();
-  show('play'); loadRound();
+  show('play'); loadRound(); preloadDeck();
 }
 
 function setGrid(landscape){
@@ -973,8 +989,10 @@ function loadRound(){
   roundTexts();
   const img = $('#poster');
   img.onload = () => { setGrid(img.naturalWidth > img.naturalHeight * 1.1); fit(); };
-  img.onerror = () => { $('#board').insertAdjacentHTML('beforeend', `<div class="msg">${t('failedImg')}</div>`); };
-  img.src = m.url;
+  img.onerror = () => { if(img.getAttribute('src') !== m.url){ img.src = m.url; return; } $('#board').insertAdjacentHTML('beforeend', `<div class="msg">${t('failedImg')}</div>`); };
+  const first = ready.has(m.url) ? m.url : small(m.url);
+  img.src = first;
+  if(first !== m.url) preload(m.url).then(() => { if(deck[cur] === m && img.getAttribute('src') === first) img.src = m.url; });
   $('#prev').disabled = cur === 0;
   if(awarded[cur] !== undefined){ revealAll(false); left = 0; }
   else startTimer();
@@ -1058,7 +1076,18 @@ $('#tiles').addEventListener('click', e => {
   const el = e.target.closest('.tile'); if(!el) return;
   breakTile(el); update();
 });
-$('#guessed').addEventListener('click', () => endRound(true));
+$('#guessed').addEventListener('click', () => {
+  if(awarded[cur] !== undefined) return;
+  const a = answerOf(deck[cur].it);
+  endRound(true);
+  if(cur < deck.length - 1){ cur++; loadRound(); flash(t('toastGuessed', { a })); }
+  else $('#next').click(); // last round: straight to the final score
+});
+let toastT;
+function flash(text){
+  const el = $('#toast'); el.textContent = text; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200);
+}
 $('#reveal').addEventListener('click', () => endRound(false));
 $('#random').addEventListener('click', () => randomTile());
 $('#pause').addEventListener('click', () => { paused = !paused; drawTimer(); });
