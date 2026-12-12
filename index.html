@@ -341,7 +341,7 @@ const TEXT = {
     notGuessed: 'Not guessed.', guessedWith: 'Guessed with {n} tiles still standing.',
     timeUp: "Time's up! {a}", gameOver: 'Game over! Guessed {g} of {n}.', listCleared: 'Game finished, so the movie list was cleared. Type new movies for the next game.',
     failedImg: 'This picture failed to load.<br>Pick another one in Setup.',
-    yourPhoto: 'Your photo', working: 'Working…', notChecked: 'Not checked yet',
+    yourPhoto: 'Your photo', working: 'Searching…', notChecked: 'Not checked yet',
     notFound: 'Not found as a movie. Check the spelling, or upload a picture to use it anyway.',
     notFoundCustom: 'Not found as a movie: using your picture.',
     verified: 'Verified: {a}', yourImage: 'your picture', posterN: 'poster {i}/{n}', noPoster: 'No poster: upload one',
@@ -500,7 +500,7 @@ const norm = s => s.toLowerCase().replace(/ё/g,'е').replace(/\s*\([^)]*\)\s*/g
 const clean = s => (s || '').replace(/\s*\([^)]*(?:film|фильм)[^)]*\)/i, '').trim();
 
 async function getJSON(u){
-  const r = await fetch(u); if(!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+  const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); if(!r.ok) throw new Error('HTTP ' + r.status); return r.json();
 }
 const api = lang => `https://${lang}.wikipedia.org/w/api.php?format=json&origin=*&action=query`;
 const wikitext = p => p.revisions?.[0]?.slots?.main?.['*'] || '';
@@ -592,7 +592,7 @@ async function wikiScenes(lang, page, posterFile){
 const KP = 'https://kinopoiskapiunofficial.tech/api';
 const kpKey = () => BUILT_IN_KP_KEY;
 async function kpGet(path){
-  const r = await fetch(KP + path, { headers: { 'X-API-KEY': kpKey(), 'Content-Type': 'application/json' } });
+  const r = await fetch(KP + path, { headers: { 'X-API-KEY': kpKey(), 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000) });
   if(r.status === 401 || r.status === 403) throw new Error('key');
   if(r.status === 402 || r.status === 429) throw new Error('quota');
   if(!r.ok) throw new Error('HTTP ' + r.status);
@@ -608,6 +608,7 @@ function safetyModel(){
   })().catch(e => { modelP = null; const err = new Error('model'); err.model = true; throw err; });
 }
 const SAFE_V = 1;
+let deadline = Infinity; // set by findAll: picture checks stop when it passes
 const safeCache = new Map();
 let lane = Promise.resolve();
 // resolves true (safe) or false (unsuitable); throws if the picture or the model can't be loaded
@@ -618,12 +619,16 @@ function isSafe(src){
   // onload (not decode(), which can stall in a background tab), and never wait more than 8 s for one picture
   const loaded = new Promise((res, rej) => {
     img.onload = res; img.onerror = () => rej(new Error('img'));
-    setTimeout(() => rej(new Error('slow')), 8000);
+    setTimeout(() => rej(new Error('slow')), Math.max(0, Math.min(8000, deadline - Date.now())));
   });
+  loaded.catch(() => {}); // a skipped picture is not an error
   img.src = src;
   const model = safetyModel();
   const run = lane.then(async () => {
-    const m = await model; await loaded;
+    const late = () => { if(Date.now() > deadline) throw new Error('late'); };
+    late(); const m = await model;
+    late(); await loaded;
+    late();
     const p = {}; (await m.classify(img, 5)).forEach(r => p[r.className] = r.probability);
     const ok = (p.Porn || 0) + (p.Hentai || 0) < 0.15 && (p.Sexy || 0) < 0.4;
     safeCache.set(src, ok);
@@ -726,18 +731,22 @@ async function agent(it, say){
       scenes = wiki.flat().map(url => ({ url, src: 'Wikipedia', type: 'scene' }));
     }
     const seen = new Set();
-    scenes = shuffle(scenes.filter(c => !seen.has(c.url) && seen.add(c.url))).slice(0, 10);
+    scenes = shuffle(scenes.filter(c => !seen.has(c.url) && seen.add(c.url))).slice(0, 6);
     // safety: every scene and poster goes through the classifier; if it can't run, scenes are dropped
     say(t('safetyLog'));
     const stats = { removed: 0, off: false };
     const safeScenes = await keepSafe(scenes, stats);
     let posters = cands.map(c => ({ ...c, type: 'poster' }));
-    if(safeScenes) posters = await keepSafe(posters, stats) || posters;
+    if(safeScenes){
+      const checked = await keepSafe(posters, stats) || posters;
+      // out of time: keep the official Wikipedia posters rather than leave the card empty
+      posters = checked.length || Date.now() <= deadline ? checked : posters;
+    }
     scenes = safeScenes || [];
     if(stats.off) say(t('safetyOff'));
     if(stats.removed) say(t('safetyDone', { n: stats.removed }));
     say(scenes.length ? t('foundScenes', { n: scenes.length }) : t('noScenes'));
-    return { film, cands: [...scenes, ...posters], scenes: scenes.length, kpDone, safe: stats.off ? 0 : SAFE_V };
+    return { film, cands: [...scenes, ...posters], scenes: scenes.length, kpDone, safe: stats.off || Date.now() > deadline ? 0 : SAFE_V };
   }
   return null;
 }
@@ -801,13 +810,12 @@ function renderList(){
     else if(it.state === 'no') info = `<span class="bad">${t(it.adult ? 'adultFilm' : it.custom ? 'notFoundCustom' : 'notFound')}</span>`;
     else if(it.state === 'ok') info = `<span class="ok">${esc(t('verified', { a: answerOf(it) }))}</span>` + (it.custom ? ' · ' + t('yourImage') : !c ? `<br><span class="bad">${t('noPoster')}</span>` : c.type === 'scene' ? `<br>${t('sceneN', { i: it.pick + 1, n: it.scenes })} · ${esc(c.src)}` : `<br>${t(it.scenes ? 'posterWord' : 'posterOnly')} · ${esc(c.src)}`);
     else info = t('notChecked');
-    const log = it.state === 'busy' && it.log?.length ? `<ul class="log">${it.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
     const red = d || (it.state === 'no' && (!it.custom || it.adult));
     return `<div class="card${red ? ' no' : ''}${d ? ' dup' : ''}" data-i="${i}">
       ${it.photo ? `<button class="x" data-act="del">${t('remove')}</button>` : ''}
       <div class="thumb" style="${url ? `background-image:url('${esc(url).replace(/'/g,'%27')}')` : ''}">${url ? '' : it.state === 'busy' ? t('searching') : t('noImage')}</div>
       ${it.photo ? `<input type="text" data-act="name" value="${esc(it.q)}" placeholder="${esc(t('photoAnswer'))}" aria-label="${esc(t('photoAnswer'))}">` : `<h3>${esc(it.q)}</h3>`}
-      <small>${info}</small>${log}
+      <small>${info}</small>
       <div class="acts">
         ${it.photo ? '' : `<button data-act="next" ${it.cands?.length > 1 && !it.custom ? '' : 'disabled'}>${t('otherPoster')}</button>`}
         <label class="filebtn">${t(it.photo ? 'replace' : 'upload')}<input type="file" accept="image/*" data-act="file"></label>
@@ -826,11 +834,13 @@ async function findAll(){
   if(!lines.length && !photos.length){ setStatus(() => t('typeOne')); return; }
   const old = new Map(items.filter(it => !it.photo).map(it => [it.q, it]));
   items = [...lines.map(q => old.get(q) || { q, state: 'idle', cands: [], pick: 0, custom: '', log: [] }), ...photos];
-  const todo = items.filter(it => !it.photo && !(it.state === 'ok' && it.film?.key && it.scenes !== undefined && it.safe === SAFE_V && (it.kpDone || !kpKey())));
+  let todo = items.filter(it => !it.photo && !(it.state === 'ok' && it.film?.key && it.scenes !== undefined && it.safe === SAFE_V && (it.kpDone || !kpKey())));
+  todo = todo.filter(it => { const c = cacheGet(it.q); if(c) applyResult(it, c); return !c; });
   await checkCustoms();
   if(!todo.length){ spreadPosters(); summary(); renderList(); save(); return; }
   safetyModel().catch(() => {}); // start loading the model while Wikipedia is searched
   $('#find').disabled = true;
+  deadline = Date.now() + 40000; // whatever happens, the search ends in well under a minute
   let done = 0;
   setStatus(() => t('checking', { n: todo.length }));
   // six at a time: fast, and still far below Wikipedia's and Kinopoisk's limits
@@ -838,18 +848,41 @@ async function findAll(){
   const worker = async () => {
     for(let it; (it = queue.shift());){
       it.state = 'busy'; it.log = []; renderList();
-      const res = await agent(it, msg => { it.log.push(msg); renderList(); }).catch(() => null);
-      if(res?.adult){ it.state = 'no'; it.adult = true; it.film = null; it.cands = []; }
-      else if(res){ it.state = 'ok'; it.adult = false; it.film = res.film; it.cands = res.cands; it.pick = 0; it.scenes = res.scenes; it.kpDone = res.kpDone; it.safe = res.safe; it.manual = false; }
-      else { it.state = 'no'; it.adult = false; it.film = null; it.cands = []; }
+      const res = await agent(it, msg => it.log.push(msg)).catch(() => null);
+      applyResult(it, res);
+      // remember complete answers only (all pictures checked, Kinopoisk answered)
+      if(res?.adult || (res && res.safe === SAFE_V && res.kpDone && Date.now() <= deadline)) cachePut(it.q, res);
       done++; setStatus(() => t('checked', { d: done, n: todo.length }));
       renderList();
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));
+  deadline = Infinity;
   $('#find').disabled = false;
   spreadPosters(); summary(); renderList(); save();
 }
+const CACHE = 'break-tiles-films', CACHE_DAYS = 14;
+function cacheGet(q){
+  try{
+    const c = JSON.parse(localStorage.getItem(CACHE) || '{}')[norm(q)];
+    return c && Date.now() - c.t < CACHE_DAYS * 864e5 && c.v === SAFE_V ? c : null;
+  }catch(e){ return null; }
+}
+function cachePut(q, res){
+  try{
+    const all = JSON.parse(localStorage.getItem(CACHE) || '{}');
+    all[norm(q)] = { ...res, t: Date.now(), v: SAFE_V };
+    const keys = Object.keys(all).sort((a, b) => all[b].t - all[a].t);
+    keys.slice(300).forEach(k => delete all[k]); // keep the 300 newest
+    localStorage.setItem(CACHE, JSON.stringify(all));
+  }catch(e){}
+}
+function applyResult(it, res){
+  if(res?.adult){ it.state = 'no'; it.adult = true; it.film = null; it.cands = []; }
+  else if(res){ it.state = 'ok'; it.adult = false; it.film = res.film; it.cands = res.cands; it.pick = 0; it.scenes = res.scenes; it.kpDone = res.kpDone; it.safe = res.safe; it.manual = false; }
+  else { it.state = 'no'; it.adult = false; it.film = null; it.cands = []; }
+}
+
 function summary(){
   setStatus(() => {
     const dup = dupes().filter(Boolean).length;
