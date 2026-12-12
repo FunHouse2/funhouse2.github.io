@@ -225,7 +225,7 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
     <h2 data-t="secMovies">Your movies</h2>
     <div class="field">
       <label for="titles" data-t="titlesLabel">Movie names, one per line</label>
-      <textarea id="titles" rows="9" spellcheck="false" data-tp="titlesPh"></textarea>
+      <textarea id="titles" rows="9" spellcheck="false" autocomplete="off" data-tp="titlesPh"></textarea>
       <p class="desc" data-t="titlesHint"></p>
     </div>
     <div class="grp">
@@ -1217,6 +1217,9 @@ $('#hide').addEventListener('change', () => { renderList(); save(); });
 [...SETTINGS, ...CHECKS].forEach(k => $('#'+k).addEventListener('change', save));
 
 load(); applyLang(); show('setup');
+// browsers like to refill text boxes on reload or Back: always start with an empty list
+$('#titles').value = '';
+addEventListener('pageshow', e => { if(e.persisted){ items = []; $('#titles').value = ''; renderList(); show('setup'); } });
 // load the safety model early, so it is ready when movies are checked
 setTimeout(() => safetyModel().catch(() => {}), 1000);
 }
