@@ -25,7 +25,7 @@ body{margin:0;color:var(--ink);font:15.5px/1.55 var(--body);min-height:100vh;ove
   background-attachment:fixed}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.09;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 
-header{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px 28px 22px;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.18));border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px 28px 22px;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.18));border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
 .bulbs{position:absolute;left:0;right:0;bottom:-6px;height:12px;pointer-events:none;
   background:radial-gradient(circle,#fff3c4 0 2.4px,rgba(255,214,120,.45) 3.4px,transparent 5.5px) 0 50%/24px 12px repeat-x;
   filter:drop-shadow(0 0 4px rgba(255,210,110,.8));animation:twinkle 2.4s ease-in-out infinite alternate}
@@ -38,6 +38,9 @@ nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .lang button{min-width:46px;padding:6px 10px}
 .seg .on,.lang button[aria-pressed=true]{background:linear-gradient(180deg,#f6dc8c,#d9a947);color:#2a0710;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
 #helpBtn{font-size:14px;min-height:42px}
+#topSetup,#topStart,#topBack{min-height:44px;padding:8px 18px;font-size:15px}
+#topStart{min-width:150px}
+@media(max-width:600px){header{position:relative;padding:8px 10px 12px;gap:6px}h1{font-size:15px;width:100%}nav{gap:6px;width:100%}#topSetup,#topStart,#topBack,#helpBtn{min-height:36px;padding:6px 9px;font-size:13px;white-space:nowrap}#topStart{min-width:0}nav>*{flex:none}.lang{padding:2px}.lang button{min-width:34px;min-height:32px;padding:4px 6px;font-size:12px}}
 
 button,select,input,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));box-shadow:inset 0 1px 0 rgba(255,255,255,.06);cursor:pointer;font-size:15px;font-weight:500;transition:background .15s,border-color .15s,transform .15s,filter .15s}
@@ -152,7 +155,9 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
 <header>
   <h1><span data-t="titleA">Break the tiles,</span> <b data-t="titleB">guess the movie</b></h1>
   <nav>
-    <div class="seg"><button id="tabSetup" class="on" data-t="setup">Setup</button><button id="tabPlay" data-t="play">Play</button></div>
+    <button id="topSetup" data-t="topSetup">⚙ Setup</button>
+    <button id="topBack" data-t="topBack" hidden>Back to game</button>
+    <button id="topStart" class="primary" data-t="topStart">▶ Start game</button>
     <button id="helpBtn" aria-pressed="true"></button>
     <div class="lang" role="group" aria-label="Language / Язык">
       <button data-lang="ru" aria-pressed="false">RU</button>
@@ -301,7 +306,7 @@ const COLORS = ['#a31d36','#0f7257','#1e4fa3','#62309c','#b8862b','#0c727d','#92
 // ---------- language ----------
 const TEXT = {
   en: {
-    titleA: 'Break the tiles,', titleB: 'guess the movie', setup: 'Setup', play: 'Play',
+    titleA: 'Break the tiles,', titleB: 'guess the movie', setup: 'Setup', play: 'Play', topSetup: '⚙ Setup', topStart: '▶ Start game', topBack: '↩ Back to game',
     titlesLabel: 'Movie names, one per line',
     titlesHint: 'Type one movie per line, in Russian or English. To pick a remake, add the year, e.g. "The Grinch 2018".',
     dFind: 'Checks every name on Wikipedia, then looks for scenes from the film. Real films get a green card with a random scene (or the poster if no scene is found). Misspelled or made-up names turn red. A film typed twice is skipped. Films for adults only and pictures with adult content are left out automatically.',
@@ -351,7 +356,7 @@ const TEXT = {
     storageFull: 'Browser storage is full: photos will be lost on reload.',
     typeOne: 'Type at least one movie name.', allChecked: 'All movies already checked.',
     checking: 'Checking {n} movie(s)…', checked: 'Checked {d} of {n}…',
-    sumBad: '{n} not found as movies', sumAdult: '{n} blocked as 18+', sumNoImg: '{n} without a poster', sumDup: '{n} repeats skipped',
+    sumBad: '{n} not found as movies', sumAdult: '{n} blocked as 18+', sumKpLimit: "today's Kinopoisk limit is used up, so new films show posters until tomorrow (press Check again then)", sumNoImg: '{n} without a poster', sumDup: '{n} repeats skipped',
     sumTail: '. See the red cards.', allVerified: 'All movies verified. Check the pictures, then start.',
     notImage: "{f} isn't an image.", photosAdded: 'Photo(s) added. Type the answer under each one.',
     nothing: 'Nothing to play yet: check the movies or add a photo first.',
@@ -362,7 +367,7 @@ const TEXT = {
     foundN: 'Found {n} poster(s).', noPosterFilm: 'Film exists but has no poster: upload one.'
   },
   ru: {
-    titleA: 'Разбей плитки,', titleB: 'угадай фильм', setup: 'Настройка', play: 'Игра',
+    titleA: 'Разбей плитки,', titleB: 'угадай фильм', setup: 'Настройка', play: 'Игра', topSetup: '⚙ Настройка', topStart: '▶ Начать игру', topBack: '↩ Вернуться к игре',
     titlesLabel: 'Названия фильмов, по одному в строке',
     titlesHint: 'Пишите по одному фильму в строке, по-русски или по-английски. Чтобы выбрать ремейк, добавьте год, например «Гринч 2018».',
     dFind: 'Проверяет каждое название по Википедии и ищет кадры из фильма. Настоящие фильмы получают зелёную карточку со случайным кадром (или постером, если кадров нет). Ошибки и выдуманные названия краснеют. Фильм, введённый дважды, пропускается. Фильмы только для взрослых и картинки со взрослым контентом убираются автоматически.',
@@ -412,7 +417,7 @@ const TEXT = {
     storageFull: 'Память браузера заполнена: фото пропадут после перезагрузки.',
     typeOne: 'Введите хотя бы одно название.', allChecked: 'Все фильмы уже проверены.',
     checking: 'Проверяю фильмов: {n}…', checked: 'Проверено {d} из {n}…',
-    sumBad: 'не найдено: {n}', sumAdult: 'заблокировано 18+: {n}', sumNoImg: 'без постера: {n}', sumDup: 'повторов пропущено: {n}',
+    sumBad: 'не найдено: {n}', sumAdult: 'заблокировано 18+: {n}', sumKpLimit: 'дневной лимит Кинопоиска исчерпан, поэтому у новых фильмов до завтра постеры (тогда нажмите «Проверить» ещё раз)', sumNoImg: 'без постера: {n}', sumDup: 'повторов пропущено: {n}',
     sumTail: '. Смотрите красные карточки.', allVerified: 'Все фильмы проверены. Посмотрите картинки и начинайте.',
     notImage: '{f}: это не картинка.', photosAdded: 'Фото добавлены. Впишите ответ под каждым.',
     nothing: 'Пока нечего играть: сначала проверьте фильмы или добавьте фото.',
@@ -590,6 +595,7 @@ async function wikiScenes(lang, page, posterFile){
 
 // Kinopoisk (unofficial API): find the film by its Russian or English name and year, then take its frames ("кадры").
 const KP = 'https://kinopoiskapiunofficial.tech/api';
+let kpLimit = false; // Kinopoisk's free daily limit ran out during this search
 const kpKey = () => BUILT_IN_KP_KEY;
 async function kpGet(path){
   const r = await fetch(KP + path, { headers: { 'X-API-KEY': kpKey(), 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000) });
@@ -645,6 +651,16 @@ async function keepSafe(list, stats){
   return list.filter((c, i) => res[i] === 'ok');
 }
 
+const words = x => norm(x).split(' ').filter(Boolean);
+const hasWords = (q, title) => words(q).every(w => words(clean(title)).includes(w));
+// Wikipedia page views of the last 30 days: tells which of several same-name films people mean
+async function pageViews(lang, titles){
+  const j = await getJSON(api(lang) + `&prop=pageviews&pvipdays=30&titles=${enc(titles.join('|'))}`);
+  const out = {};
+  Object.values(j.query?.pages || {}).forEach(pg => out[pg.title] = Object.values(pg.pageviews || {}).reduce((a, v) => a + (v || 0), 0));
+  return out;
+}
+
 async function kpScenes(film){
   for(const name of [...new Set([film.names?.ru, film.names?.en, film.name].filter(Boolean))]){
     const j = await kpGet(`/v2.1/films/search-by-keyword?keyword=${enc(name)}&page=1`);
@@ -670,18 +686,19 @@ async function agent(it, say){
   let q = it.q.trim(), want = '';
   const y = q.match(/^(.+?)[\s,(]+(1[89]\d\d|20\d\d)\)?$/);
   if(y){ q = y[1]; want = y[2]; }
+  const typedYear = want;
   const langs = cyr(q) ? ['ru','en'] : ['en','ru'];
   for(const lang of langs){
     say(t('searchWiki', { l: t('lang' + lang) }));
     let hits, term = q;
     try{
-      hits = (await searchFilms(lang, term)).filter(h => similar(term, h.title));
+      hits = (await searchFilms(lang, term)).filter(h => similar(term, h.title) || hasWords(term, h.title));
       if(!hits.length){
         const s = await suggest(lang, term);
         if(s && norm(s) !== norm(term)){
           say(t('didYouMean', { s }));
           term = s;
-          hits = (await searchFilms(lang, term)).filter(h => similar(term, h.title));
+          hits = (await searchFilms(lang, term)).filter(h => similar(term, h.title) || hasWords(term, h.title));
         }
       }
     }catch(e){ say(t('searchFailed', { e: e.message })); continue; }
@@ -689,12 +706,18 @@ async function agent(it, say){
     const nq = norm(term);
     hits.forEach(h => {
       const nt = norm(clean(h.title));
-      h.score = (nt === nq ? 10 : nt.includes(nq) || nq.includes(nt) ? 4 : 0)
-              + (want && h.year === want ? 20 : 0) - h.index;
+      h.text = (nt === nq ? 10 : nt.includes(nq) || nq.includes(nt) || hasWords(term, h.title) ? 4 : 0) + (want && h.year === want ? 20 : 0);
+      h.score = h.text - h.index;
     });
     hits.sort((a,b) => b.score - a.score);
+    // no year typed and several films match equally well (Frozen 2010/2013, Super Mario Bros. 1993/2023): take the most viewed
+    const tier = hits.filter(h => h.text === hits[0].text);
+    if(!typedYear && tier.length > 1){
+      const v = await pageViews(lang, tier.map(h => h.title)).catch(() => null);
+      if(v){ const top = tier.reduce((a, b) => (v[b.title] || 0) > (v[a.title] || 0) ? b : a); hits.splice(hits.indexOf(top), 1); hits.unshift(top); }
+    }
     const best = hits[0];
-    if(want && best.year && best.year !== want) say(t('noYear', { y: want, c: best.year }));
+    if(typedYear && best.year && best.year !== want) say(t('noYear', { y: want, c: best.year }));
     say(t('verifiedFilm', { a: best.title + (best.year ? ` (${best.year})` : '') }));
     const urls = await fileUrls(lang, hits.map(h => h.file).filter(Boolean)).catch(() => ({}));
     const cands = hits.filter(h => urls[h.file]).map(h => ({ url: urls[h.file], name: h.title, src: 'Wikipedia ' + lang.toUpperCase() }));
@@ -721,7 +744,7 @@ async function agent(it, say){
         if(kp.adult){ say(t('adultLog')); return { film, adult: true }; }
         kpDone = true;
         scenes = [...kp.scenes.map(c => ({ ...c, src: 'Kinopoisk', type: 'scene' })), ...scenes];
-      }catch(e){ say(t(e.message === 'key' ? 'kpBadKey' : e.message === 'quota' ? 'kpQuota' : 'kpFail')); }
+      }catch(e){ if(e.message === 'quota') kpLimit = true; say(t(e.message === 'key' ? 'kpBadKey' : e.message === 'quota' ? 'kpQuota' : 'kpFail')); }
     }
     if(!scenes.length){
       const wiki = await Promise.all([
@@ -834,13 +857,13 @@ async function findAll(){
   if(!lines.length && !photos.length){ setStatus(() => t('typeOne')); return; }
   const old = new Map(items.filter(it => !it.photo).map(it => [it.q, it]));
   items = [...lines.map(q => old.get(q) || { q, state: 'idle', cands: [], pick: 0, custom: '', log: [] }), ...photos];
-  let todo = items.filter(it => !it.photo && !(it.state === 'ok' && it.film?.key && it.scenes !== undefined && it.safe === SAFE_V && (it.kpDone || !kpKey())));
+  let todo = items.filter(it => !it.photo && !(it.state === 'ok' && it.film?.key && it.scenes !== undefined && it.safe === SAFE_V && it.mv === CACHE_V && (it.kpDone || !kpKey())));
   todo = todo.filter(it => { const c = cacheGet(it.q); if(c) applyResult(it, c); return !c; });
   await checkCustoms();
   if(!todo.length){ spreadPosters(); summary(); renderList(); save(); return; }
   safetyModel().catch(() => {}); // start loading the model while Wikipedia is searched
   $('#find').disabled = true;
-  deadline = Date.now() + 40000; // whatever happens, the search ends in well under a minute
+  deadline = Date.now() + 40000; kpLimit = false; // whatever happens, the search ends in well under a minute
   let done = 0;
   setStatus(() => t('checking', { n: todo.length }));
   // six at a time: fast, and still far below Wikipedia's and Kinopoisk's limits
@@ -861,23 +884,24 @@ async function findAll(){
   $('#find').disabled = false;
   spreadPosters(); summary(); renderList(); save();
 }
-const CACHE = 'break-tiles-films', CACHE_DAYS = 14;
+const CACHE = 'break-tiles-films', CACHE_DAYS = 14, CACHE_V = 3; // raise CACHE_V when film matching changes
 function cacheGet(q){
   try{
     const c = JSON.parse(localStorage.getItem(CACHE) || '{}')[norm(q)];
-    return c && Date.now() - c.t < CACHE_DAYS * 864e5 && c.v === SAFE_V ? c : null;
+    return c && Date.now() - c.t < CACHE_DAYS * 864e5 && c.v === CACHE_V ? c : null;
   }catch(e){ return null; }
 }
 function cachePut(q, res){
   try{
     const all = JSON.parse(localStorage.getItem(CACHE) || '{}');
-    all[norm(q)] = { ...res, t: Date.now(), v: SAFE_V };
+    all[norm(q)] = { ...res, t: Date.now(), v: CACHE_V };
     const keys = Object.keys(all).sort((a, b) => all[b].t - all[a].t);
     keys.slice(300).forEach(k => delete all[k]); // keep the 300 newest
     localStorage.setItem(CACHE, JSON.stringify(all));
   }catch(e){}
 }
 function applyResult(it, res){
+  it.mv = CACHE_V; // which version of the film matching produced this card
   if(res?.adult){ it.state = 'no'; it.adult = true; it.film = null; it.cands = []; }
   else if(res){ it.state = 'ok'; it.adult = false; it.film = res.film; it.cands = res.cands; it.pick = 0; it.scenes = res.scenes; it.kpDone = res.kpDone; it.safe = res.safe; it.manual = false; }
   else { it.state = 'no'; it.adult = false; it.film = null; it.cands = []; }
@@ -890,9 +914,10 @@ function summary(){
     const adult = items.filter(it => it.state === 'no' && it.adult).length;
     const noImg = items.filter(it => it.state === 'ok' && !urlOf(it)).length;
     const parts = [bad && t('sumBad', { n: bad }), adult && t('sumAdult', { n: adult }), noImg && t('sumNoImg', { n: noImg }), dup && t('sumDup', { n: dup })].filter(Boolean);
+    if(kpLimit) parts.push(t('sumKpLimit'));
     if(!parts.length) return t('allVerified');
     const s = parts.join(', ');
-    return s[0].toUpperCase() + s.slice(1) + t('sumTail');
+    return s[0].toUpperCase() + s.slice(1) + (parts.length > (kpLimit ? 1 : 0) ? t('sumTail') : '.');
   });
 }
 
@@ -1154,18 +1179,26 @@ document.addEventListener('keydown', e => {
 // ---------- tabs & init ----------
 function show(v){
   $('#setup').hidden = v !== 'setup'; $('#play').hidden = v !== 'play';
-  $('#tabSetup').classList.toggle('on', v === 'setup'); $('#tabPlay').classList.toggle('on', v === 'play');
+  // top bar: on the setup screen, Start game (and Back to game if one is running); in the game, Setup
+  $('#topSetup').hidden = v === 'setup';
+  $('#topStart').hidden = v !== 'setup';
+  $('#topBack').hidden = !(v === 'setup' && deck.length && !gameOver);
   if(v === 'setup' && tick){ paused = true; drawTimer(); }
   if(v === 'play') fit();
 }
-$('#tabSetup').addEventListener('click', () => show('setup'));
-$('#tabPlay').addEventListener('click', () => deck.length ? show('play') : startGame());
+$('#topSetup').addEventListener('click', () => show('setup'));
+$('#topBack').addEventListener('click', () => show('play'));
+$('#topStart').addEventListener('click', () => {
+  timedOut = {}; startGame();
+  if($('#play').hidden) $('#status').scrollIntoView({ block: 'center', behavior: 'smooth' }); // nothing to play: show why
+  else scrollTo(0, 0);
+});
 $('#find').addEventListener('click', findAll);
 $('#start').addEventListener('click', () => { timedOut = {}; startGame(); });
 $('#hide').addEventListener('change', () => { renderList(); save(); });
 [...SETTINGS, ...CHECKS].forEach(k => $('#'+k).addEventListener('change', save));
 
-load(); applyLang();
+load(); applyLang(); show('setup');
 // load the safety model early, so it is ready when movies are checked
 setTimeout(() => safetyModel().catch(() => {}), 1000);
 }
