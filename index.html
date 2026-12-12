@@ -59,6 +59,9 @@ h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--li
 #setup{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px;align-items:start}
 @media(max-width:820px){#setup{grid-template-columns:minmax(0,1fr)}}
 .panel{display:flex;flex-direction:column;gap:18px}
+.settings{grid-column:1/-1}
+.setgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 20px;align-items:start}
+.setgrid .grp{padding-top:4px}
 label{font-weight:600;font-size:14px}
 textarea,select,input[type=text]{width:100%;font-size:16px;border-radius:12px;border:1px solid var(--line2);background:rgba(0,0,0,.35);color:var(--ink);transition:border-color .15s,background .15s}
 textarea{padding:12px 14px;line-height:1.55;resize:vertical}
@@ -168,30 +171,9 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
 </header>
 <main>
 <section id="setup">
-  <div class="panel">
-    <div class="box">
-    <h2 data-t="secMovies">Your movies</h2>
-    <div class="field">
-      <label for="titles" data-t="titlesLabel">Movie names, one per line</label>
-      <textarea id="titles" rows="9" spellcheck="false">Home Alone
-Frozen
-The Grinch
-Elf
-Ёлки
-Ирония судьбы</textarea>
-      <p class="desc" data-t="titlesHint"></p>
-    </div>
-    <div class="grp">
-      <button id="find" class="primary" data-t="find">Check movies &amp; find posters</button>
-      <p class="desc" data-t="dFind"></p>
-    </div>
-    <div class="grp">
-      <label class="filebtn"><span data-t="photos">Add your own photos</span><input id="photos" type="file" accept="image/*" multiple></label>
-      <p class="desc" data-t="photosHint"></p>
-    </div>
-    </div>
-    <div class="box">
+  <div class="box settings">
     <h2 data-t="secSettings">Game settings</h2>
+    <div class="setgrid">
     <div class="field">
       <label for="grid" data-t="tiles">Tiles</label>
       <select id="grid">
@@ -234,6 +216,29 @@ Elf
     <div class="grp">
       <label class="check"><input type="checkbox" id="hide" checked> <span data-t="hide">Blur posters here</span></label>
       <p class="desc" data-t="dHide"></p>
+    </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="box">
+    <h2 data-t="secMovies">Your movies</h2>
+    <div class="field">
+      <label for="titles" data-t="titlesLabel">Movie names, one per line</label>
+      <textarea id="titles" rows="9" spellcheck="false">Home Alone
+Frozen
+The Grinch
+Elf
+Ёлки
+Ирония судьбы</textarea>
+      <p class="desc" data-t="titlesHint"></p>
+    </div>
+    <div class="grp">
+      <button id="find" class="primary" data-t="find">Check movies &amp; find posters</button>
+      <p class="desc" data-t="dFind"></p>
+    </div>
+    <div class="grp">
+      <label class="filebtn"><span data-t="photos">Add your own photos</span><input id="photos" type="file" accept="image/*" multiple></label>
+      <p class="desc" data-t="photosHint"></p>
     </div>
     </div>
     <div class="grp">
