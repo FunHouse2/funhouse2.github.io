@@ -613,12 +613,13 @@ let lane = Promise.resolve();
 // resolves true (safe) or false (unsuitable); throws if the picture or the model can't be loaded
 function isSafe(src){
   if(safeCache.has(src)) return Promise.resolve(safeCache.get(src));
+  const img = new Image();
+  if(!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+  img.src = src;
+  const loaded = img.decode(), model = safetyModel();
   const run = lane.then(async () => {
-    const model = await safetyModel();
-    const img = new Image();
-    if(!src.startsWith('data:')) img.crossOrigin = 'anonymous';
-    img.src = src; await img.decode();
-    const p = {}; (await model.classify(img, 5)).forEach(r => p[r.className] = r.probability);
+    const m = await model; await loaded;
+    const p = {}; (await m.classify(img, 5)).forEach(r => p[r.className] = r.probability);
     const ok = (p.Porn || 0) + (p.Hentai || 0) < 0.15 && (p.Sexy || 0) < 0.4;
     safeCache.set(src, ok);
     return ok;
@@ -628,12 +629,10 @@ function isSafe(src){
 }
 // keeps only pictures that pass; pictures that fail to load are dropped too
 async function keepSafe(list, stats){
-  const out = [];
-  for(const c of list){
-    try{ if(await isSafe(c.check || c.url)) out.push(c); else stats.removed++; }
-    catch(e){ if(e.model){ stats.off = true; return null; } }
-  }
-  return out;
+  const res = await Promise.all(list.map(c => isSafe(c.check || c.url).then(ok => ok ? 'ok' : 'bad', e => e.model ? 'off' : 'skip')));
+  if(res.includes('off')){ stats.off = true; return null; }
+  stats.removed += res.filter(r => r === 'bad').length;
+  return list.filter((c, i) => res[i] === 'ok');
 }
 
 async function kpScenes(film){
@@ -704,12 +703,7 @@ async function agent(it, say){
 
     // Step 5: scenes. Wikipedia sometimes has film frames; Kinopoisk (with a key) has many.
     const other = lang === 'en' ? 'ru' : 'en';
-    const wiki = await Promise.all([
-      wikiScenes(lang, best.title, best.file).catch(() => []),
-      best.link ? wikiScenes(other, best.link, '').catch(() => []) : []
-    ]);
-    let scenes = wiki.flat().map(url => ({ url, src: 'Wikipedia', type: 'scene' }));
-    let kpDone = false;
+    let scenes = [], kpDone = false;
     if(kpKey()){
       say(t('kpLooking'));
       try{
@@ -719,8 +713,15 @@ async function agent(it, say){
         scenes = [...kp.scenes.map(c => ({ ...c, src: 'Kinopoisk', type: 'scene' })), ...scenes];
       }catch(e){ say(t(e.message === 'key' ? 'kpBadKey' : e.message === 'quota' ? 'kpQuota' : 'kpFail')); }
     }
+    if(!scenes.length){
+      const wiki = await Promise.all([
+        wikiScenes(lang, best.title, best.file).catch(() => []),
+        best.link ? wikiScenes(other, best.link, '').catch(() => []) : []
+      ]);
+      scenes = wiki.flat().map(url => ({ url, src: 'Wikipedia', type: 'scene' }));
+    }
     const seen = new Set();
-    scenes = shuffle(scenes.filter(c => !seen.has(c.url) && seen.add(c.url)));
+    scenes = shuffle(scenes.filter(c => !seen.has(c.url) && seen.add(c.url))).slice(0, 10);
     // safety: every scene and poster goes through the classifier; if it can't run, scenes are dropped
     say(t('safetyLog'));
     const stats = { removed: 0, off: false };
@@ -827,7 +828,7 @@ async function findAll(){
   $('#find').disabled = true;
   let done = 0;
   setStatus(() => t('checking', { n: todo.length }));
-  // three at a time, so Wikipedia isn't flooded
+  // six at a time: fast, and still far below Wikipedia's and Kinopoisk's limits
   const queue = [...todo];
   const worker = async () => {
     for(let it; (it = queue.shift());){
@@ -840,7 +841,7 @@ async function findAll(){
       renderList();
     }
   };
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all(Array.from({ length: 6 }, worker));
   $('#find').disabled = false;
   spreadPosters(); summary(); renderList(); save();
 }
@@ -1120,6 +1121,8 @@ $('#hide').addEventListener('change', () => { renderList(); save(); });
 [...SETTINGS, ...CHECKS].forEach(k => $('#'+k).addEventListener('change', save));
 
 load(); applyLang();
+// load the safety model early, so it is ready when movies are checked
+setTimeout(() => safetyModel().catch(() => {}), 1000);
 }
 </script>
 </body>
