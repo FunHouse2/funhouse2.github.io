@@ -326,7 +326,7 @@ const TEXT = {
     dTilesLeft: 'How many tiles still cover the picture. Fewer tiles means more of the picture is showing.',
     dGuessed: 'Press when someone names the movie. The game goes straight to the next round and shows the answer at the top for a moment.', toastGuessed: 'Guessed: {a}',
     dReveal: 'Gives up on this round: shows the whole picture and the answer.',
-    dNav: '"Next" goes to the next picture. "Back" returns to the one before.',
+    dNav: '"Next" goes to the next picture. "Back" returns to the one before. "Finish" ends the game and clears the movie list for the next game.',
     hideHelp: 'Hide help', showHelp: 'Show help', secMovies: 'Your movies', secSettings: 'Game settings', secRounds: 'Rounds',
     find: 'Check movies & find scenes', photos: 'Add your own photos',
     photosHint: "Use any picture from your computer or phone, not just movies. After adding it, type the answer under the picture.",
@@ -339,7 +339,7 @@ const TEXT = {
     posterAlt: 'Hidden picture', breakTile: 'Break tile {n}',
     nextIn: 'Next tile opens in {n} s', roundOver: 'Round over.', paused: 'Paused.', noAuto: 'No automatic tiles.',
     notGuessed: 'Not guessed.', guessedWith: 'Guessed with {n} tiles still standing.',
-    timeUp: "Time's up! {a}", gameOver: 'Game over! Guessed {g} of {n}.',
+    timeUp: "Time's up! {a}", gameOver: 'Game over! Guessed {g} of {n}.', listCleared: 'Game finished, so the movie list was cleared. Type new movies for the next game.',
     failedImg: 'This picture failed to load.<br>Pick another one in Setup.',
     yourPhoto: 'Your photo', working: 'Working…', notChecked: 'Not checked yet',
     notFound: 'Not found as a movie. Check the spelling, or upload a picture to use it anyway.',
@@ -387,7 +387,7 @@ const TEXT = {
     dTilesLeft: 'Сколько плиток ещё закрывает картинку. Чем их меньше, тем больше видно.',
     dGuessed: 'Нажмите, когда кто-то назвал фильм. Игра сразу перейдёт к следующему раунду, а ответ ненадолго появится сверху.', toastGuessed: 'Угадали: {a}',
     dReveal: 'Сдаться в этом раунде: показать всю картинку и ответ.',
-    dNav: '«Далее» — следующая картинка. «Назад» — предыдущая.',
+    dNav: '«Далее» — следующая картинка. «Назад» — предыдущая. «Завершить» заканчивает игру и очищает список фильмов для следующей игры.',
     hideHelp: 'Скрыть подсказки', showHelp: 'Показать подсказки', secMovies: 'Ваши фильмы', secSettings: 'Настройки игры', secRounds: 'Раунды',
     find: 'Проверить фильмы и найти кадры', photos: 'Добавить свои фото',
     photosHint: 'Любая картинка с компьютера или телефона, не только из фильмов. После добавления впишите ответ под картинкой.',
@@ -400,7 +400,7 @@ const TEXT = {
     posterAlt: 'Скрытая картинка', breakTile: 'Разбить плитку {n}',
     nextIn: 'Следующая плитка через {n} с', roundOver: 'Раунд окончен.', paused: 'Пауза.', noAuto: 'Без авто-открытия.',
     notGuessed: 'Не угадали.', guessedWith: 'Угадали! Осталось плиток: {n}.',
-    timeUp: 'Время вышло! {a}', gameOver: 'Игра окончена! Угадано {g} из {n}.',
+    timeUp: 'Время вышло! {a}', gameOver: 'Игра окончена! Угадано {g} из {n}.', listCleared: 'Игра окончена, список фильмов очищен. Впишите новые фильмы для следующей игры.',
     failedImg: 'Картинка не загрузилась.<br>Выберите другую в настройках.',
     yourPhoto: 'Ваше фото', working: 'Ищу…', notChecked: 'Ещё не проверено',
     notFound: 'Такой фильм не найден. Проверьте написание или загрузите картинку, чтобы всё равно её использовать.',
@@ -615,8 +615,13 @@ function isSafe(src){
   if(safeCache.has(src)) return Promise.resolve(safeCache.get(src));
   const img = new Image();
   if(!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+  // onload (not decode(), which can stall in a background tab), and never wait more than 8 s for one picture
+  const loaded = new Promise((res, rej) => {
+    img.onload = res; img.onerror = () => rej(new Error('img'));
+    setTimeout(() => rej(new Error('slow')), 8000);
+  });
   img.src = src;
-  const loaded = img.decode(), model = safetyModel();
+  const model = safetyModel();
   const run = lane.then(async () => {
     const m = await model; await loaded;
     const p = {}; (await m.classify(img, 5)).forEach(r => p[r.className] = r.probability);
@@ -678,7 +683,7 @@ async function agent(it, say){
     if(!hits.length){ say(t('noMatch')); continue; }
     const nq = norm(term);
     hits.forEach(h => {
-      const nt = norm(h.title);
+      const nt = norm(clean(h.title));
       h.score = (nt === nq ? 10 : nt.includes(nq) || nq.includes(nt) ? 4 : 0)
               + (want && h.year === want ? 20 : 0) - h.index;
     });
@@ -1084,6 +1089,12 @@ $('#guessed').addEventListener('click', () => {
   if(cur < deck.length - 1){ cur++; loadRound(); flash(t('toastGuessed', { a })); }
   else $('#next').click(); // last round: straight to the final score
 });
+// a finished game clears the movie list, so the next game starts fresh (settings are kept)
+function resetList(){
+  items = []; $('#titles').value = '';
+  renderList(); save();
+  setStatus(() => t('listCleared'));
+}
 let toastT;
 function flash(text){
   const el = $('#toast'); el.textContent = text; el.classList.add('on');
@@ -1096,6 +1107,7 @@ $('#next').addEventListener('click', () => {
   if(cur < deck.length - 1){ cur++; loadRound(); return; }
   if(awarded[cur] === undefined){ awarded[cur] = false; revealAll(false); update(); }
   stopTimer(); gameOver = true;
+  resetList();
   $('#answer').hidden = false; roundTexts(); drawTimer();
 });
 $('#prev').addEventListener('click', () => { if(cur > 0){ cur--; loadRound(); } });
