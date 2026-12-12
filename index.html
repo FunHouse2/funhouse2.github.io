@@ -659,7 +659,38 @@ async function pageViews(lang, titles){
   return out;
 }
 
+// Wikidata (free, no daily limit) knows each film's Kinopoisk number and its US age rating,
+// so Kinopoisk is asked only for the pictures: 1 lookup per film instead of 3
+const MPAA = { Q18665330: 'g', Q18665334: 'pg', Q18665339: 'pg13', Q18665344: 'r', Q18665349: 'nc17' };
+async function wikidataFacts(lang, title){
+  const j = await getJSON(api(lang) + `&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=${enc(title)}`);
+  const q = Object.values(j.query?.pages || {})[0]?.pageprops?.wikibase_item;
+  if(!q) return {};
+  const d = await getJSON(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${q}&props=claims&format=json&origin=*`);
+  const c = d.entities?.[q]?.claims || {};
+  const val = p => (c[p] || []).map(x => x.mainsnak?.datavalue?.value).filter(Boolean);
+  return { kp: val('P2603')[0] || '', mpaa: val('P1657').map(v => MPAA[v.id]).find(Boolean) || '' };
+}
+const adultBy = (mpaa, age) => mpaa === 'nc17' || (!mpaa && age === 'age18');
+async function kpImages(id){
+  for(const type of ['STILL', 'SCREENSHOT']){
+    const k = await kpGet(`/v2.2/films/${id}/images?type=${type}&page=1`);
+    const scenes = (k.items || []).filter(i => i.imageUrl || i.previewUrl).map(i => ({ url: i.imageUrl || i.previewUrl, check: i.previewUrl || i.imageUrl }));
+    if(scenes.length) return scenes;
+  }
+  return [];
+}
+
 async function kpScenes(film){
+  const facts = film.facts || {};
+  if(facts.kp){
+    // known film number: no search; the age rating is fetched only when there is no US rating (mostly Russian films)
+    if(!facts.mpaa){
+      const info = await kpGet(`/v2.2/films/${facts.kp}`).catch(e => { if(e.message !== 'HTTP 404') throw e; return {}; });
+      if(adultBy('', info.ratingAgeLimits)) return { adult: true, scenes: [] };
+    }else if(adultBy(facts.mpaa)) return { adult: true, scenes: [] };
+    return { scenes: await kpImages(facts.kp) };
+  }
   for(const name of [...new Set([film.names?.ru, film.names?.en, film.name].filter(Boolean))]){
     const j = await kpGet(`/v2.1/films/search-by-keyword?keyword=${enc(name)}&page=1`);
     const films = (j.films || []).filter(f => !/SERIES|SHOW/i.test(f.type || ''));
@@ -669,16 +700,13 @@ async function kpScenes(film){
     const sameName = f => [f.nameRu, f.nameEn].some(n => n && (similar(name, n) || hasWords(name, n) || hasWords(n, name)));
     const best = films.find(f => y && Math.abs(parseInt(f.year) - y) <= 1 && sameName(f)) || (!y && films.find(sameName));
     if(!best) continue;
-    const info = await kpGet(`/v2.2/films/${best.filmId}`).catch(e => { if(e.message !== 'HTTP 404') throw e; return {}; });
     // the US rating is more reliable (Kinopoisk lists even Shrek as 18+); the Russian age rating is used only without it
-    const mpaa = (info.ratingMpaa || '').toLowerCase();
-    if(mpaa === 'nc17' || (!mpaa && info.ratingAgeLimits === 'age18')) return { adult: true, scenes: [] };
-    for(const type of ['STILL', 'SCREENSHOT']){
-      const k = await kpGet(`/v2.2/films/${best.filmId}/images?type=${type}&page=1`);
-      const scenes = (k.items || []).filter(i => i.imageUrl || i.previewUrl).map(i => ({ url: i.imageUrl || i.previewUrl, check: i.previewUrl || i.imageUrl }));
-      if(scenes.length) return { scenes };
+    if(facts.mpaa){ if(adultBy(facts.mpaa)) return { adult: true, scenes: [] }; }
+    else{
+      const info = await kpGet(`/v2.2/films/${best.filmId}`).catch(e => { if(e.message !== 'HTTP 404') throw e; return {}; });
+      if(adultBy((info.ratingMpaa || '').toLowerCase(), info.ratingAgeLimits)) return { adult: true, scenes: [] };
     }
-    return { scenes: [] };
+    return { scenes: await kpImages(best.filmId) };
   }
   return { scenes: [] };
 }
@@ -734,6 +762,7 @@ async function agent(it, say){
     const names = lang === 'en' ? { en: clean(best.title), ru: clean(best.link) } : { ru: clean(best.title), en: clean(best.link) };
     const key = lang === 'en' ? 'en:' + best.title : best.link ? 'en:' + best.link : 'ru:' + best.title;
     const film = { key, name: clean(best.title), names, year: best.year, lang };
+    const facts = await wikidataFacts(lang, best.title).catch(() => ({}));
 
     // Step 5: scenes. Wikipedia sometimes has film frames; Kinopoisk (with a key) has many.
     const other = lang === 'en' ? 'ru' : 'en';
@@ -741,7 +770,7 @@ async function agent(it, say){
     if(kpKey()){
       say(t('kpLooking'));
       try{
-        const kp = await kpScenes(film);
+        const kp = await kpScenes({ ...film, facts });
         if(kp.adult){ say(t('adultLog')); return { film, adult: true }; }
         kpDone = true;
         scenes = [...kp.scenes.map(c => ({ ...c, src: 'Kinopoisk', type: 'scene' })), ...scenes];
