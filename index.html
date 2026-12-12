@@ -224,12 +224,7 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
     <h2 data-t="secMovies">Your movies</h2>
     <div class="field">
       <label for="titles" data-t="titlesLabel">Movie names, one per line</label>
-      <textarea id="titles" rows="9" spellcheck="false">Home Alone
-Frozen
-The Grinch
-Elf
-Ёлки
-Ирония судьбы</textarea>
+      <textarea id="titles" rows="9" spellcheck="false" data-tp="titlesPh"></textarea>
       <p class="desc" data-t="titlesHint"></p>
     </div>
     <div class="grp">
@@ -240,10 +235,6 @@ Elf
       <label class="filebtn"><span data-t="photos">Add your own photos</span><input id="photos" type="file" accept="image/*" multiple></label>
       <p class="desc" data-t="photosHint"></p>
     </div>
-    </div>
-    <div class="grp">
-      <button id="start" data-t="start">Start game →</button>
-      <p class="desc" data-t="dStart"></p>
     </div>
     <p id="status" aria-live="polite"></p>
   </div>
@@ -312,7 +303,7 @@ const COLORS = ['#a31d36','#0f7257','#1e4fa3','#62309c','#b8862b','#0c727d','#92
 const TEXT = {
   en: {
     titleA: 'Break the tiles,', titleB: 'guess the movie', setup: 'Setup', play: 'Play', topSetup: '⚙ Setup', topStart: '▶ Start game', topBack: '↩ Back to game',
-    titlesLabel: 'Movie names, one per line',
+    titlesLabel: 'Movie names, one per line', titlesPh: 'For example:\nHome Alone\nЁлки\nThe Lion King',
     titlesHint: 'Type one movie per line, in Russian or English. To pick a remake, add the year, e.g. "The Grinch 2018".',
     dFind: 'Checks every name on Wikipedia, then looks for scenes from the film. Real films get a green card with a random scene (or the poster if no scene is found). Misspelled or made-up names turn red. A film typed twice is skipped. Films for adults only and pictures with adult content are left out automatically.',
     dTiles: 'How many squares cover the picture. More tiles means a harder game.',
@@ -373,7 +364,7 @@ const TEXT = {
   },
   ru: {
     titleA: 'Разбей плитки,', titleB: 'угадай фильм', setup: 'Настройка', play: 'Игра', topSetup: '⚙ Настройка', topStart: '▶ Начать игру', topBack: '↩ Вернуться к игре',
-    titlesLabel: 'Названия фильмов, по одному в строке',
+    titlesLabel: 'Названия фильмов, по одному в строке', titlesPh: 'Например:\nОдин дома\nЁлки\nThe Lion King',
     titlesHint: 'Пишите по одному фильму в строке, по-русски или по-английски. Чтобы выбрать ремейк, добавьте год, например «Гринч 2018».',
     dFind: 'Проверяет каждое название по Википедии и ищет кадры из фильма. Настоящие фильмы получают зелёную карточку со случайным кадром (или постером, если кадров нет). Ошибки и выдуманные названия краснеют. Фильм, введённый дважды, пропускается. Фильмы только для взрослых и картинки со взрослым контентом убираются автоматически.',
     dTiles: 'Сколько квадратов закрывает картинку. Чем больше плиток, тем сложнее игра.',
@@ -477,9 +468,9 @@ let items = [];
 let deck = [], cur = 0, awarded = {}; // awarded[round] = tiles left when guessed, or false (not guessed)
 
 // ---------- persistence ----------
-const SETTINGS = ['titles','grid','round','every'], CHECKS = ['shuffle','hide'];
+const SETTINGS = ['grid','round','every'], CHECKS = ['shuffle','hide'];
 function save(){
-  const s = { items: items.map(({log, ...it}) => ({...it, state: it.state === 'busy' ? 'idle' : it.state})) };
+  const s = {}; // only settings are kept between visits
   SETTINGS.forEach(k => s[k] = $('#'+k).value);
   CHECKS.forEach(k => s[k] = $('#'+k).checked);
   try{ localStorage.setItem(KEY, JSON.stringify(s)); }
@@ -494,7 +485,7 @@ function load(){
       el.value = s[k];
     });
     CHECKS.forEach(k => { if(s[k] != null) $('#'+k).checked = s[k]; });
-    items = (s.items || []).map(it => ({...it, log: []}));
+    // the movie list is not restored: every visit starts with an empty list
   }catch(e){}
 }
 
@@ -620,7 +611,7 @@ function safetyModel(){
 }
 const SAFE_V = 1;
 let deadline = Infinity; // set by findAll: picture checks stop when it passes
-const safeCache = new Map();
+const safeCache = new Map(), dims = new Map(); // dims: picture size seen during the check
 let lane = Promise.resolve();
 // resolves true (safe) or false (unsuitable); throws if the picture or the model can't be loaded
 function isSafe(src){
@@ -640,6 +631,7 @@ function isSafe(src){
     late(); const m = await model;
     late(); await loaded;
     late();
+    dims.set(src, [img.naturalWidth, img.naturalHeight]);
     const p = {}; (await m.classify(img, 5)).forEach(r => p[r.className] = r.probability);
     const ok = (p.Porn || 0) + (p.Hentai || 0) < 0.15 && (p.Sexy || 0) < 0.4;
     safeCache.set(src, ok);
@@ -672,7 +664,10 @@ async function kpScenes(film){
     const films = (j.films || []).filter(f => !/SERIES|SHOW/i.test(f.type || ''));
     if(!films.length) continue;
     const y = parseInt(film.year);
-    const best = films.find(f => y && Math.abs(parseInt(f.year) - y) <= 1 && (similar(name, f.nameRu || '') || similar(name, f.nameEn || ''))) || films.find(f => y && Math.abs(parseInt(f.year) - y) <= 1) || films[0];
+    // only the same film counts: matching name AND year (±1). A different film's pictures are never used.
+    const sameName = f => [f.nameRu, f.nameEn].some(n => n && (similar(name, n) || hasWords(name, n) || hasWords(n, name)));
+    const best = films.find(f => y && Math.abs(parseInt(f.year) - y) <= 1 && sameName(f)) || (!y && films.find(sameName));
+    if(!best) continue;
     const info = await kpGet(`/v2.2/films/${best.filmId}`).catch(e => { if(e.message !== 'HTTP 404') throw e; return {}; });
     // the US rating is more reliable (Kinopoisk lists even Shrek as 18+); the Russian age rating is used only without it
     const mpaa = (info.ratingMpaa || '').toLowerCase();
@@ -751,15 +746,9 @@ async function agent(it, say){
         scenes = [...kp.scenes.map(c => ({ ...c, src: 'Kinopoisk', type: 'scene' })), ...scenes];
       }catch(e){ if(e.message === 'quota') kpLimit = true; say(t(e.message === 'key' ? 'kpBadKey' : e.message === 'quota' ? 'kpQuota' : 'kpFail')); }
     }
-    if(!scenes.length){
-      const wiki = await Promise.all([
-        wikiScenes(lang, best.title, best.file).catch(() => []),
-        best.link ? wikiScenes(other, best.link, '').catch(() => []) : []
-      ]);
-      scenes = wiki.flat().map(url => ({ url, src: 'Wikipedia', type: 'scene' }));
-    }
+    // scenes come only from Kinopoisk's film frames; Wikipedia article photos (sets, drawings, people) are not used
     const seen = new Set();
-    scenes = shuffle(scenes.filter(c => !seen.has(c.url) && seen.add(c.url))).slice(0, 6);
+    scenes = shuffle(scenes.filter(c => !seen.has(c.url) && seen.add(c.url))).slice(0, 12);
     // safety: every scene and poster goes through the classifier; if it can't run, scenes are dropped
     say(t('safetyLog'));
     const stats = { removed: 0, off: false };
@@ -770,7 +759,8 @@ async function agent(it, say){
       // out of time: keep the official Wikipedia posters rather than leave the card empty
       posters = checked.length || Date.now() <= deadline ? checked : posters;
     }
-    scenes = safeScenes || [];
+    // portrait photos and tiny pictures are usually promo shots, not frames from the film
+    scenes = (safeScenes || []).filter(c => { const d = dims.get(c.check || c.url); return d && d[0] >= d[1] * 1.25 && d[0] >= 250; }).slice(0, 6);
     if(stats.off) say(t('safetyOff'));
     if(stats.removed) say(t('safetyDone', { n: stats.removed }));
     say(scenes.length ? t('foundScenes', { n: scenes.length }) : t('noScenes'));
@@ -888,8 +878,18 @@ async function findAll(){
   deadline = Infinity;
   $('#find').disabled = false;
   spreadPosters(); summary(); renderList(); save();
+  prefetch();
 }
-const CACHE = 'break-tiles-films', CACHE_DAYS = 14, CACHE_V = 3; // raise CACHE_V when film matching changes
+// choose the scene each film will show and download it full size now, so the game starts sharp and instant
+function prefetch(){
+  items.forEach(it => {
+    if(it.state !== 'ok') return;
+    if(!it.custom && !it.manual && it.scenes > 1) it.nextUrl = it.nextUrl || it.cands[Math.random() * it.scenes | 0].url;
+    const u = it.nextUrl || urlOf(it);
+    if(u && !u.startsWith('data:') && !ready.has(u)) preload(u);
+  });
+}
+const CACHE = 'break-tiles-films', CACHE_DAYS = 14, CACHE_V = 5; // raise CACHE_V when film matching changes
 function cacheGet(q){
   try{
     const c = JSON.parse(localStorage.getItem(CACHE) || '{}')[norm(q)];
@@ -1018,7 +1018,9 @@ function startGame(){
   const dup = dupes();
   deck = items.filter((it, i) => playable(it) && !dup[i]).map(it => {
     const random = !it.custom && !it.manual && it.scenes > 1;
-    return { it, url: random ? it.cands[Math.random() * it.scenes | 0].url : urlOf(it) };
+    const url = random ? (it.nextUrl || it.cands[Math.random() * it.scenes | 0].url) : urlOf(it);
+    it.nextUrl = ''; // the next game picks a different scene
+    return { it, url };
   });
   if(!deck.length){ setStatus(() => t('nothing')); return; }
   if($('#shuffle').checked) for(let i = deck.length-1; i > 0; i--){ const j = Math.random()*(i+1)|0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
@@ -1199,7 +1201,6 @@ $('#topStart').addEventListener('click', () => {
   else scrollTo(0, 0);
 });
 $('#find').addEventListener('click', findAll);
-$('#start').addEventListener('click', () => { timedOut = {}; startGame(); });
 $('#hide').addEventListener('change', () => { renderList(); save(); });
 [...SETTINGS, ...CHECKS].forEach(k => $('#'+k).addEventListener('change', save));
 
