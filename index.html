@@ -681,8 +681,21 @@ async function kpImages(id){
   return [];
 }
 
+// built-in library (library.json): real Kinopoisk frames of popular films, saved ahead of time,
+// so these films need no Kinopoisk lookups at all
+const YA = 'https://avatars.mds.yandex.net/get-kinopoisk-image/';
+let libLoad;
+const library = () => libLoad ||= fetch('library.json', { signal: AbortSignal.timeout(8000) })
+  .then(r => r.ok ? r.json() : {}).then(j => j.films || {}).catch(() => { libLoad = null; return {}; });
+const unpack = x => typeof x === 'string' ? { url: YA + x + '/orig', check: YA + x + '/300x' } : { url: x[0], check: x[1] };
+
 async function kpScenes(film){
   const facts = film.facts || {};
+  const saved = facts.kp && (await library())[facts.kp];
+  if(saved){
+    if(saved.a) return { adult: true, scenes: [] };
+    if(saved.s?.length) return { scenes: saved.s.map(unpack), lib: true };
+  }
   if(facts.kp){
     // known film number: no search; the age rating is fetched only when there is no US rating (mostly Russian films)
     if(!facts.mpaa){
@@ -1246,6 +1259,7 @@ $('#hide').addEventListener('change', () => { renderList(); save(); });
 [...SETTINGS, ...CHECKS].forEach(k => $('#'+k).addEventListener('change', save));
 
 load(); applyLang(); show('setup');
+setTimeout(library, 500);
 // browsers like to refill text boxes on reload or Back: always start with an empty list
 $('#titles').value = '';
 addEventListener('pageshow', e => { if(e.persisted){ items = []; $('#titles').value = ''; renderList(); show('setup'); } });
