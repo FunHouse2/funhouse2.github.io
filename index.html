@@ -235,10 +235,7 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
       <button id="add" class="primary" data-t="addMovie">+ Add movie</button>
       <p class="desc" data-t="dAdd"></p>
     </div>
-    <div class="grp">
-      <label class="filebtn"><span data-t="photos">Add several pictures at once</span><input id="photos" type="file" accept="image/*" multiple></label>
-      <p class="desc" data-t="photosHint"></p>
-    </div>
+    <input id="photos" type="file" accept="image/*" multiple hidden>
     </div>
     <p id="status" aria-live="polite"></p>
   </div>
@@ -246,7 +243,6 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
     <h2 data-t="secRounds">Rounds</h2>
     <p class="desc" data-t="dCards"></p>
     <div id="list" class="list blur"></div>
-    <button id="add2" class="addcard" data-t="addMovie">+ Add movie</button>
   </div>
 </section>
 
@@ -1141,7 +1137,6 @@ function addCard(){
   inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus({ preventScroll: true });
 }
 $('#add').addEventListener('click', addCard);
-$('#add2').addEventListener('click', addCard);
 $('#list').addEventListener('change', async e => {
   const el = e.target, card = el.closest('.card'); if(!card) return;
   const it = items[card.dataset.i];
