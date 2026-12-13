@@ -36,6 +36,8 @@ nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .seg,.lang{display:flex;padding:4px;gap:2px;border-radius:13px;background:rgba(0,0,0,.38);border:1px solid var(--line2)}
 .seg button,.lang button{border:0;background:transparent;box-shadow:none;min-height:38px;border-radius:9px;padding:6px 16px;font-weight:500}
 .lang button{min-width:46px;padding:6px 10px}
+.lbl{display:block;font-weight:600;margin-bottom:6px}
+#pics{flex-wrap:wrap}#pics button{flex:1;padding:6px 10px}
 .seg .on,.lang button[aria-pressed=true]{background:linear-gradient(180deg,#f6dc8c,#d9a947);color:#2a0710;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
 #helpBtn{font-size:14px;min-height:42px}
 #topSetup,#topStart,#topBack{min-height:44px;padding:8px 18px;font-size:15px}
@@ -176,6 +178,14 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
     <h2 data-t="secSettings">Game settings</h2>
     <div class="setgrid">
     <div class="field">
+      <span class="lbl" data-t="picsBy">Pictures</span>
+      <div class="seg" id="pics" role="group">
+        <button type="button" data-pics="ai" class="on" data-t="picsAi">🤖 AI finds them</button>
+        <button type="button" data-pics="manual" data-t="picsManual">✋ I add them</button>
+      </div>
+      <p class="desc" data-t="dPics"></p>
+    </div>
+    <div class="field">
       <label for="grid" data-t="tiles">Tiles</label>
       <select id="grid">
         <option value="5x5" data-t="nTiles" data-n="25" selected></option>
@@ -200,6 +210,7 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
     <div class="field">
       <label for="every" data-t="autoOpen">Auto-open a tile</label>
       <select id="every">
+        <option value="1" data-t="everyN" data-n="1"></option>
         <option value="2" data-t="everyN" data-n="2"></option>
         <option value="5" data-t="everyN" data-n="5"></option>
         <option value="10" data-t="everyN" data-n="10"></option>
@@ -334,6 +345,11 @@ const TEXT = {
     find: 'Check movies & find scenes', photos: 'Add your own photos',
     photosHint: "Use any picture from your computer or phone, not just movies. After adding it, type the answer under the picture.",
     tiles: 'Tiles', nTiles: '{n} tiles', roundTime: 'Round time', nMin: '{n} min',
+    picsBy: 'Pictures', picsAi: '🤖 AI finds them', picsManual: '✋ I add them',
+    dPics: '"AI finds them": the game checks each movie and finds a real scene by itself. "I add them": no searching; each card gets an Upload button and a link box for your own picture.',
+    sumNeedPic: '{n} without a picture', manualAll: 'Every card has a picture. Press Start game.',
+    manualCard: 'Add a picture: Upload, or paste a link.', findManual: 'Make cards', manualReady: 'Cards are ready. Add a picture to each one, then press Start game.',
+    wikiDown: 'Wikipedia is not reachable from here: checking with Wikidata and Kinopoisk instead.',
     autoOpen: 'Auto-open a tile', everyN: 'every {n} s', everyMin: 'every 1 min', never: 'never', noLimit: 'No limit',
     shuffle: 'Shuffle the order', hide: 'Blur posters here (hover to peek)', start: 'Start game →',
     roundOf: 'Round {i} of {n}', pause: 'Pause', resume: 'Resume', random: 'Reveal random tile',
@@ -395,6 +411,11 @@ const TEXT = {
     find: 'Проверить фильмы и найти кадры', photos: 'Добавить свои фото',
     photosHint: 'Любая картинка с компьютера или телефона, не только из фильмов. После добавления впишите ответ под картинкой.',
     tiles: 'Плитки', nTiles: '{n} плиток', roundTime: 'Время раунда', nMin: '{n} мин',
+    picsBy: 'Картинки', picsAi: '🤖 Ищет ИИ', picsManual: '✋ Добавлю сам',
+    dPics: '«Ищет ИИ»: игра проверяет каждый фильм и сама находит настоящий кадр. «Добавлю сам»: без поиска; у каждой карточки есть кнопка «Загрузить» и поле для ссылки на вашу картинку.',
+    sumNeedPic: 'без картинки: {n}', manualAll: 'У всех карточек есть картинки. Нажмите «Начать игру».',
+    manualCard: 'Добавьте картинку: «Загрузить» или вставьте ссылку.', findManual: 'Создать карточки', manualReady: 'Карточки готовы. Добавьте картинку в каждую и нажмите «Начать игру».',
+    wikiDown: 'Википедия отсюда недоступна: проверяю через Wikidata и Кинопоиск.',
     autoOpen: 'Авто-открытие', everyN: 'каждые {n} с', everyMin: 'каждую минуту', never: 'никогда', noLimit: 'Без ограничения',
     shuffle: 'Перемешать порядок', hide: 'Размыть постеры здесь (наведите, чтобы увидеть)', start: 'Начать игру →',
     roundOf: 'Раунд {i} из {n}', pause: 'Пауза', resume: 'Продолжить', random: 'Открыть случайную плитку',
@@ -441,6 +462,7 @@ function applyLang(){
   document.querySelectorAll('[data-tp]').forEach(el => el.placeholder = t(el.dataset.tp));
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === ui));
   $('#poster').alt = t('posterAlt');
+  showPics();
   drawHelp();
   $('#status').textContent = statusFn();
   renderList();
@@ -471,10 +493,16 @@ let deck = [], cur = 0, awarded = {}; // awarded[round] = tiles left when guesse
 
 // ---------- persistence ----------
 const SETTINGS = ['grid','round','every'], CHECKS = ['shuffle','hide'];
+let picsMode = 'ai'; // 'ai': the game finds pictures; 'manual': the teacher adds every picture
+function showPics(){
+  document.querySelectorAll('[data-pics]').forEach(b => { b.classList.toggle('on', b.dataset.pics === picsMode); b.setAttribute('aria-pressed', b.dataset.pics === picsMode); });
+  const f = document.querySelector('#find'); if(f) f.textContent = t(picsMode === 'manual' ? 'findManual' : 'find');
+}
 function save(){
   const s = {}; // only settings are kept between visits
   SETTINGS.forEach(k => s[k] = $('#'+k).value);
   CHECKS.forEach(k => s[k] = $('#'+k).checked);
+  s.pics = picsMode;
   try{ localStorage.setItem(KEY, JSON.stringify(s)); }
   catch(e){ setStatus(() => t('storageFull')); }
 }
@@ -487,6 +515,7 @@ function load(){
       el.value = s[k];
     });
     CHECKS.forEach(k => { if(s[k] != null) $('#'+k).checked = s[k]; });
+    if(s.pics === 'manual') picsMode = 'manual';
     // the movie list is not restored: every visit starts with an empty list
   }catch(e){}
 }
@@ -721,7 +750,7 @@ async function kpScenes(film){
     // known film number: no search; the age rating is fetched only when there is no US rating (mostly Russian films)
     if(!facts.mpaa){
       const info = await kpGet(`/v2.2/films/${facts.kp}`).catch(e => { if(e.message !== 'HTTP 404') throw e; return {}; });
-      if(adultBy('', info.ratingAgeLimits)) return { adult: true, scenes: [] };
+      if(adultBy((info.ratingMpaa || '').toLowerCase(), info.ratingAgeLimits)) return { adult: true, scenes: [] };
     }else if(adultBy(facts.mpaa)) return { adult: true, scenes: [] };
     return { scenes: await kpImages(facts.kp) };
   }
@@ -751,7 +780,7 @@ async function agent(it, say){
   if(y){ q = y[1]; want = y[2]; }
   const typedYear = want;
   const langs = cyr(q) ? ['ru','en'] : ['en','ru'];
-  for(const lang of langs){
+  for(const lang of wikiDown ? [] : langs){
     say(t('searchWiki', { l: t('lang' + lang) }));
     let hits, term = q;
     try{
@@ -766,7 +795,13 @@ async function agent(it, say){
           hits = (await searchFilms(lang, term)).filter(h => similar(term, h.title) || hasWords(term, h.title));
         }
       }
-    }catch(e){ say(t('searchFailed', { e: e.message })); continue; }
+    }catch(e){
+      say(t('searchFailed', { e: e.message }));
+      // no answer at all (blocked or timed out), not just an error page: Wikipedia is unreachable on this network
+      if(!/^HTTP/.test(e.message)) wikiDown = true;
+      if(wikiDown) break;
+      continue;
+    }
     if(!hits.length){ say(t('noMatch')); continue; }
     const nq = norm(term);
     hits.forEach(h => {
@@ -800,8 +835,51 @@ async function agent(it, say){
     const film = { key, name: clean(best.title), names, year: best.year, lang };
     const facts = await wikidataFacts(lang, best.title).catch(() => ({}));
 
+    return finish(film, facts, cands, say);
+  }
+  return wikiDown ? viaWikidata(q, want, say) : null;
+}
+
+// Without Wikipedia: find the film on Wikidata (its Kinopoisk number proves it is a real film or show)
+let wikiDown = false;
+async function viaWikidata(q, want, say){
+  say(t('wikiDown'));
+  const wd = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
+  const found = await Promise.all(['ru', 'en'].map(l => getJSON(`${wd}&action=wbsearchentities&type=item&limit=12&language=${l}&uselang=${l}&search=${enc(q)}`).catch(() => ({}))));
+  const ids = [...new Set(found.flatMap(j => (j.search || []).map(r => r.id)))].slice(0, 40);
+  if(!ids.length){ say(t('noMatch')); return null; }
+  const d = await getJSON(`${wd}&action=wbgetentities&props=claims|labels|aliases|sitelinks&languages=ru|en|mul&ids=${ids.join('|')}`);
+  const nq = norm(q);
+  const list = ids.map(id => d.entities?.[id]).filter(e => e?.claims?.P2603).map(e => {
+    const val = p => (e.claims[p] || []).map(x => x.mainsnak?.datavalue?.value).filter(Boolean);
+    const ru = e.labels?.ru?.value || '', en = e.labels?.en?.value || e.labels?.mul?.value || '';
+    const all = [ru, en, ...['ru', 'en', 'mul'].flatMap(l => (e.aliases?.[l] || []).map(a => a.value))].filter(Boolean);
+    const year = [...val('P577'), ...val('P580')].map(v => v.time?.slice(1, 5)).filter(Boolean).sort()[0] || '';
+    const text = all.some(a => norm(a) === nq) ? 10 : all.some(a => similar(q, a) || hasWords(q, a)) ? 4 : 0;
+    return { id: e.id, ru, en, year, kp: String(val('P2603')[0]), mpaa: val('P1657').map(v => MPAA[v.id]).find(Boolean) || '',
+             score: text + (want && year === want ? 20 : 0), links: Object.keys(e.sitelinks || {}).length };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score || b.links - a.links);
+  const lang = cyr(q) ? 'ru' : 'en';
+  const best = list[0];
+  if(!best){
+    // last try: Kinopoisk's own search, which forgives spelling (1 lookup)
+    const j = await kpGet(`/v2.1/films/search-by-keyword?keyword=${enc(q)}&page=1`).catch(() => ({}));
+    const votes = f => parseInt(String(f.ratingVoteCount || 0).replace(/\D/g, '')) || 0;
+    const f = (j.films || []).filter(f => [f.nameRu, f.nameEn].some(n => n && (similar(q, n) || hasWords(q, n) || hasWords(n, q))) && (!want || Math.abs(parseInt(f.year) - want) <= 1)).sort((a, b) => votes(b) - votes(a))[0];
+    if(!f){ say(t('noMatch')); return null; }
+    const year = /^\d{4}/.test(f.year || '') ? f.year.slice(0, 4) : '';
+    const film = { key: 'kp:' + f.filmId, name: (lang === 'ru' ? f.nameRu : f.nameEn) || f.nameRu || f.nameEn, names: { ru: f.nameRu || '', en: f.nameEn || '' }, year, lang };
+    say(t('verifiedFilm', { a: film.name + (year ? ` (${year})` : '') }));
+    return finish(film, { kp: String(f.filmId) }, [], say, true);
+  }
+  const film = { key: 'wd:' + best.id, name: (lang === 'ru' ? best.ru : best.en) || best.ru || best.en, names: { ru: best.ru, en: best.en }, year: best.year, lang };
+  say(t('verifiedFilm', { a: film.name + (best.year ? ` (${best.year})` : '') }));
+  return finish(film, { kp: best.kp, mpaa: best.mpaa }, [], say, true);
+}
+
+// Step 5 (both paths): real frames from the library or Kinopoisk, safety check, then pick what to show
+async function finish(film, facts, cands, say, kpPoster){
     // Step 5: scenes. Wikipedia sometimes has film frames; Kinopoisk (with a key) has many.
-    const other = lang === 'en' ? 'ru' : 'en';
     let scenes = [], kpDone = false;
     if(kpKey()){
       say(t('kpLooking'));
@@ -809,6 +887,12 @@ async function agent(it, say){
         const kp = await kpScenes({ ...film, facts });
         if(kp.adult){ say(t('adultLog')); return { film, adult: true }; }
         kpDone = true;
+        if(!kp.scenes.length && kpPoster && facts.kp){
+          // no Wikipedia poster on this path: take Kinopoisk's
+          const k = await kpGet(`/v2.2/films/${facts.kp}/images?type=POSTER&page=1`).catch(() => ({}));
+          const i = (k.items || []).find(i => i.imageUrl || i.previewUrl);
+          if(i) cands.push({ url: i.imageUrl || i.previewUrl, check: i.previewUrl || i.imageUrl, name: film.name, src: 'Kinopoisk' });
+        }
         scenes = [...kp.scenes.map(c => ({ ...c, src: 'Kinopoisk', type: 'scene' })), ...scenes];
       }catch(e){ if(e.message === 'quota') kpLimit = true; say(t(e.message === 'key' ? 'kpBadKey' : e.message === 'quota' ? 'kpQuota' : 'kpFail')); }
     }
@@ -831,8 +915,6 @@ async function agent(it, say){
     if(stats.removed) say(t('safetyDone', { n: stats.removed }));
     say(scenes.length ? t('foundScenes', { n: scenes.length }) : t('noScenes'));
     return { film, cands: [...scenes, ...posters], scenes: scenes.length, kpDone, safe: stats.off || Date.now() > deadline ? 0 : SAFE_V };
-  }
-  return null;
 }
 
 // ---------- setup list ----------
@@ -891,10 +973,11 @@ function renderList(){
     if(d) info = `<span class="bad">${esc(t(d.kind, { a: items[d.of].q }))}</span>`;
     else if(it.photo) info = `<span class="ok">${t('yourPhoto')}</span>`;
     else if(it.state === 'busy') info = t('working');
+    else if(it.state === 'manual') info = it.custom ? `<span class="ok">${t('yourImage')}</span>` : `<span class="bad">${t('manualCard')}</span>`;
     else if(it.state === 'no') info = `<span class="bad">${t(it.adult ? 'adultFilm' : it.custom ? 'notFoundCustom' : 'notFound')}</span>`;
     else if(it.state === 'ok') info = `<span class="ok">${esc(t('verified', { a: answerOf(it) }))}</span>` + (it.custom ? ' · ' + t('yourImage') : !c ? `<br><span class="bad">${t('noPoster')}</span>` : c.type === 'scene' ? `<br>${t('sceneN', { i: it.pick + 1, n: it.scenes })} · ${esc(c.src)}` : `<br>${t(it.scenes ? 'posterWord' : 'posterOnly')} · ${esc(c.src)}`);
     else info = t('notChecked');
-    const red = d || (it.state === 'no' && (!it.custom || it.adult));
+    const red = d || ((it.state === 'no' || it.state === 'manual') && (!it.custom || it.adult));
     return `<div class="card${red ? ' no' : ''}${d ? ' dup' : ''}" data-i="${i}">
       ${it.photo ? `<button class="x" data-act="del">${t('remove')}</button>` : ''}
       <div class="thumb" style="${url ? `background-image:url('${esc(url).replace(/'/g,'%27')}')` : ''}">${url ? '' : it.state === 'busy' ? t('searching') : t('noImage')}</div>
@@ -917,14 +1000,21 @@ async function findAll(){
   const photos = items.filter(it => it.photo);
   if(!lines.length && !photos.length){ setStatus(() => t('typeOne')); return; }
   const old = new Map(items.filter(it => !it.photo).map(it => [it.q, it]));
-  items = [...lines.map(q => old.get(q) || { q, state: 'idle', cands: [], pick: 0, custom: '', log: [] }), ...photos];
+  if(picsMode === 'manual'){
+    // no searching: one card per name, the teacher adds each picture
+    items = [...lines.map(q => { const o = old.get(q); return o?.state === 'manual' ? o : { q, state: 'manual', cands: [], pick: 0, custom: o?.custom || '', customOk: o?.customOk, log: [] }; }), ...photos];
+    await checkCustoms(); renderList(); save();
+    setStatus(() => t('manualReady'));
+    return;
+  }
+  items = [...lines.map(q => { const o = old.get(q); return o && o.state !== 'manual' ? o : { q, state: 'idle', cands: [], pick: 0, custom: o?.custom || '', customOk: o?.customOk, log: [] }; }), ...photos];
   let todo = items.filter(it => !it.photo && !(it.state === 'ok' && it.film?.key && it.scenes !== undefined && it.safe === SAFE_V && it.mv === CACHE_V && (it.kpDone || !kpKey())));
   todo = todo.filter(it => { const c = cacheGet(it.q); if(c) applyResult(it, c); return !c; });
   await checkCustoms();
   if(!todo.length){ spreadPosters(); summary(); renderList(); save(); return; }
   safetyModel().catch(() => {}); // start loading the model while Wikipedia is searched
   $('#find').disabled = true;
-  deadline = Date.now() + 40000; kpLimit = false; // whatever happens, the search ends in well under a minute
+  deadline = Date.now() + 40000; kpLimit = false; wikiDown = false; // whatever happens, the search ends in well under a minute
   let done = 0;
   setStatus(() => t('checking', { n: todo.length }));
   // six at a time: fast, and still far below Wikipedia's and Kinopoisk's limits
@@ -984,9 +1074,10 @@ function summary(){
     const bad = items.filter(it => it.state === 'no' && !it.custom && !it.adult).length;
     const adult = items.filter(it => it.state === 'no' && it.adult).length;
     const noImg = items.filter(it => it.state === 'ok' && !urlOf(it)).length;
-    const parts = [bad && t('sumBad', { n: bad }), adult && t('sumAdult', { n: adult }), noImg && t('sumNoImg', { n: noImg }), dup && t('sumDup', { n: dup })].filter(Boolean);
+    const need = items.filter(it => it.state === 'manual' && !it.custom).length;
+    const parts = [need && t('sumNeedPic', { n: need }), bad && t('sumBad', { n: bad }), adult && t('sumAdult', { n: adult }), noImg && t('sumNoImg', { n: noImg }), dup && t('sumDup', { n: dup })].filter(Boolean);
     if(kpLimit) parts.push(t('sumKpLimit'));
-    if(!parts.length) return t('allVerified');
+    if(!parts.length) return t(picsMode === 'manual' ? 'manualAll' : 'allVerified');
     const s = parts.join(', ');
     return s[0].toUpperCase() + s.slice(1) + (parts.length > (kpLimit ? 1 : 0) ? t('sumTail') : '.');
   });
@@ -1278,10 +1369,15 @@ $('#topStart').addEventListener('click', () => {
   else scrollTo(0, 0);
 });
 $('#find').addEventListener('click', findAll);
+document.querySelectorAll('[data-pics]').forEach(b => b.addEventListener('click', () => {
+  if(picsMode === b.dataset.pics) return;
+  picsMode = b.dataset.pics; showPics(); save();
+  if(items.length) findAll(); // remake the cards for the new mode
+}));
 $('#hide').addEventListener('change', () => { renderList(); save(); });
 [...SETTINGS, ...CHECKS].forEach(k => $('#'+k).addEventListener('change', save));
 
-load(); applyLang(); show('setup');
+load(); applyLang(); showPics(); show('setup');
 setTimeout(library, 500);
 // browsers like to refill text boxes on reload or Back: always start with an empty list
 $('#titles').value = '';
