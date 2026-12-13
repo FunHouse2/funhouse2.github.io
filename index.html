@@ -230,10 +230,14 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
   <div class="panel">
     <div class="box">
     <h2 data-t="secMovies">Your movies</h2>
-    <textarea id="titles" hidden></textarea><button id="find" hidden></button>
+    <div class="field">
+      <label for="titles" data-t="titlesLabel">Movie names, one per line</label>
+      <textarea id="titles" rows="9" spellcheck="false" autocomplete="off" data-tp="titlesPh"></textarea>
+      <p class="desc" data-t="titlesHint"></p>
+    </div>
     <div class="grp">
-      <button id="add" class="primary" data-t="addMovie">+ Add movie</button>
-      <p class="desc" data-t="dAdd"></p>
+      <button id="find" class="primary" data-t="findManual">Make cards</button>
+      <p class="desc" data-t="dFind"></p>
     </div>
     <input id="photos" type="file" accept="image/*" multiple hidden>
     </div>
@@ -305,15 +309,15 @@ const TEXT = {
   en: {
     titleA: 'Break the tiles,', titleB: 'guess the movie', setup: 'Setup', play: 'Play', topSetup: '⚙ Setup', topStart: '▶ Start game', topBack: '↩ Back to game',
     titlesLabel: 'Movie names, one per line', titlesPh: 'For example:\nHome Alone\nЁлки\nThe Lion King',
-    titlesHint: 'Type one movie per line, in Russian or English. To pick a remake, add the year, e.g. "The Grinch 2018".',
-    dFind: 'Makes one card for every name in the list. A name typed twice is skipped. Then add a picture to each card: "Upload" a file or paste a link. Adult pictures are blocked automatically.',
+    titlesHint: 'Type one movie per line. The name is the answer players must guess.',
+    dFind: 'Makes one card for every name. Then add a picture to each card: click the picture area or "Upload", or paste a link. A name typed twice is skipped. Adult pictures are blocked automatically.',
     dTiles: 'How many squares cover the picture. More tiles means a harder game.',
     dRound: 'How long players have to guess. When time runs out, the answer is shown. "No limit" means the clock just counts up.',
     dEvery: 'How often the game opens a tile by itself, so the picture slowly appears even if nobody clicks.',
     dShuffle: 'Ticked: movies come in a random order. Unticked: they come in the order of your list.',
     dHide: 'Keeps posters blurry on this screen so players can\'t peek. Point at a card to see it clearly.',
     dStart: 'Starts the game with every green card and your photos. Red cards are left out. Every new game picks a different random scene.',
-    dCards: 'Each card is one round: its name is the answer, its picture is hidden under the tiles. Cards that still need a name or picture are red and are left out of the game.',
+    dCards: 'Each card is one round: its name is the answer, its picture is hidden under the tiles. Cards without a picture are red and are left out of the game.',
     kpLooking: 'Looking for scenes on Kinopoisk…', kpBadKey: 'Kinopoisk did not accept the key. Using what Wikipedia has.',
     adultFilm: 'Blocked: this film is rated 18+.', adultLog: 'Rated 18+ on Kinopoisk: the film is left out of the game.',
     safetyLog: 'Checking pictures for adult content…', safetyDone: '{n} picture(s) removed as not suitable.',
@@ -333,11 +337,11 @@ const TEXT = {
     find: 'Check movies & find scenes', photos: 'Add several pictures at once',
     photosHint: 'Choose many pictures in one go: each becomes a card named after its file. Fix the names on the cards.',
     tiles: 'Tiles', nTiles: '{n} tiles', roundTime: 'Round time', nMin: '{n} min',
-    addFirst: 'Press "+ Add movie" to make the first card.', addMovie: '+ Add movie', dAdd: 'Each click adds a card. Type the movie name on it, then add its picture: click the picture area or "Upload", or paste a link.',
+    typeFirst: 'Type the movie names, one per line, then press "Make cards".', addMovie: '+ Add movie', dAdd: 'Each click adds a card. Type the movie name on it, then add its picture: click the picture area or "Upload", or paste a link.',
     namePh: 'Movie name', needName: 'Type the movie name', needPic: 'Add a picture', needBoth: 'Type the name and add a picture', readyCard: 'Ready ✓', clickToAdd: 'Click to add a picture',
     picsBy: 'Pictures', picsAi: '🤖 AI finds them', picsManual: '✋ I add them',
     dPics: '"AI finds them": the game checks each movie and finds a real scene by itself. "I add them": no searching; each card gets an Upload button and a link box for your own picture.',
-    sumNeedPic: '{n} not ready (name or picture missing)', manualAll: 'Every card has a picture. Press Start game.',
+    sumNeedPic: '{n} without a picture', manualAll: 'Every card has a picture. Press Start game.',
     manualCard: 'Add a picture: Upload, or paste a link.', findManual: 'Make cards', manualReady: 'Cards are ready. Add a picture to each one, then press Start game.',
     wikiDown: 'Wikipedia is not reachable from here: checking with Wikidata and Kinopoisk instead.',
     autoOpen: 'Auto-open a tile', everyN: 'every {n} s', everyMin: 'every 1 min', never: 'never', noLimit: 'No limit',
@@ -373,15 +377,15 @@ const TEXT = {
   ru: {
     titleA: 'Разбей плитки,', titleB: 'угадай фильм', setup: 'Настройка', play: 'Игра', topSetup: '⚙ Настройка', topStart: '▶ Начать игру', topBack: '↩ Вернуться к игре',
     titlesLabel: 'Названия фильмов, по одному в строке', titlesPh: 'Например:\nОдин дома\nЁлки\nThe Lion King',
-    titlesHint: 'Пишите по одному фильму в строке, по-русски или по-английски. Чтобы выбрать ремейк, добавьте год, например «Гринч 2018».',
-    dFind: 'Создаёт карточку для каждого названия из списка. Повторное название пропускается. Затем добавьте картинку в каждую карточку: «Загрузить» файл или вставьте ссылку. Картинки для взрослых блокируются автоматически.',
+    titlesHint: 'Пишите по одному фильму в строке. Название — это ответ, который угадывают игроки.',
+    dFind: 'Создаёт карточку для каждого названия. Затем добавьте картинку в каждую: нажмите на место для картинки или «Загрузить», либо вставьте ссылку. Повторное название пропускается. Картинки для взрослых блокируются автоматически.',
     dTiles: 'Сколько квадратов закрывает картинку. Чем больше плиток, тем сложнее игра.',
     dRound: 'Сколько времени есть на угадывание. Когда время выйдет, покажется ответ. «Без ограничения»: часы просто идут вперёд.',
     dEvery: 'Как часто игра сама открывает плитку, чтобы картинка постепенно появлялась, даже если никто не нажимает.',
     dShuffle: 'С галочкой фильмы идут в случайном порядке. Без галочки — в порядке вашего списка.',
     dHide: 'Постеры на этом экране размыты, чтобы игроки не подсмотрели. Наведите на карточку, чтобы увидеть её чётко.',
     dStart: 'Запускает игру со всеми зелёными карточками и вашими фото. Красные карточки не участвуют. В каждой новой игре выбирается другой случайный кадр.',
-    dCards: 'Каждая карточка — один раунд: название — это ответ, картинка прячется под плитками. Карточки без названия или картинки красные и в игру не попадают.',
+    dCards: 'Каждая карточка — один раунд: название — это ответ, картинка прячется под плитками. Карточки без картинки красные и в игру не попадают.',
     kpLooking: 'Ищу кадры на Кинопоиске…', kpBadKey: 'Кинопоиск не принял ключ. Используются картинки из Википедии.',
     adultFilm: 'Заблокировано: фильм 18+.', adultLog: 'На Кинопоиске фильм 18+: он не участвует в игре.',
     safetyLog: 'Проверяю картинки на взрослый контент…', safetyDone: 'Убрано неподходящих картинок: {n}.',
@@ -401,11 +405,11 @@ const TEXT = {
     find: 'Проверить фильмы и найти кадры', photos: 'Добавить сразу несколько картинок',
     photosHint: 'Выберите сразу много картинок: каждая станет карточкой с именем файла. Исправьте названия на карточках.',
     tiles: 'Плитки', nTiles: '{n} плиток', roundTime: 'Время раунда', nMin: '{n} мин',
-    addFirst: 'Нажмите «+ Добавить фильм», чтобы создать первую карточку.', addMovie: '+ Добавить фильм', dAdd: 'Каждое нажатие добавляет карточку. Впишите в неё название фильма, затем добавьте картинку: нажмите на место для картинки или «Загрузить», либо вставьте ссылку.',
+    typeFirst: 'Впишите названия фильмов, по одному в строке, и нажмите «Создать карточки».', addMovie: '+ Добавить фильм', dAdd: 'Каждое нажатие добавляет карточку. Впишите в неё название фильма, затем добавьте картинку: нажмите на место для картинки или «Загрузить», либо вставьте ссылку.',
     namePh: 'Название фильма', needName: 'Впишите название фильма', needPic: 'Добавьте картинку', needBoth: 'Впишите название и добавьте картинку', readyCard: 'Готово ✓', clickToAdd: 'Нажмите, чтобы добавить картинку',
     picsBy: 'Картинки', picsAi: '🤖 Ищет ИИ', picsManual: '✋ Добавлю сам',
     dPics: '«Ищет ИИ»: игра проверяет каждый фильм и сама находит настоящий кадр. «Добавлю сам»: без поиска; у каждой карточки есть кнопка «Загрузить» и поле для ссылки на вашу картинку.',
-    sumNeedPic: 'не готово (нет названия или картинки): {n}', manualAll: 'У всех карточек есть картинки. Нажмите «Начать игру».',
+    sumNeedPic: 'без картинки: {n}', manualAll: 'У всех карточек есть картинки. Нажмите «Начать игру».',
     manualCard: 'Добавьте картинку: «Загрузить» или вставьте ссылку.', findManual: 'Создать карточки', manualReady: 'Карточки готовы. Добавьте картинку в каждую и нажмите «Начать игру».',
     wikiDown: 'Википедия отсюда недоступна: проверяю через Wikidata и Кинопоиск.',
     autoOpen: 'Авто-открытие', everyN: 'каждые {n} с', everyMin: 'каждую минуту', never: 'никогда', noLimit: 'Без ограничения',
@@ -974,7 +978,7 @@ function renderList(){
     return `<div class="card${red ? ' no' : ''}${d ? ' dup' : ''}" data-i="${i}">
       ${it.photo ? `<button class="x" data-act="del">${t('remove')}</button>` : ''}
       ${it.photo ? `<input type="text" data-act="name" value="${esc(it.q)}" placeholder="${esc(t('namePh'))}" aria-label="${esc(t('namePh'))}">` : ''}
-      <label class="thumb" style="${url ? `background-image:url('${esc(url).replace(/'/g,'%27')}')` : ''}">${url ? '' : it.state === 'busy' ? t('searching') : t(it.photo ? 'clickToAdd' : 'noImage')}<input type="file" accept="image/*" data-act="file"></label>
+      <label class="thumb" style="${url ? `background-image:url('${esc(url).replace(/'/g,'%27')}')` : ''}">${url ? '' : it.state === 'busy' ? t('searching') : t(it.photo || it.state === 'manual' ? 'clickToAdd' : 'noImage')}<input type="file" accept="image/*" data-act="file"></label>
       ${it.photo ? '' : `<h3>${esc(it.q)}</h3>`}
       <small>${info}</small>
       <div class="acts">
@@ -1063,7 +1067,7 @@ function applyResult(it, res){
 
 function summary(){
   setStatus(() => {
-    if(!items.length) return t('addFirst');
+    if(!items.length) return t('typeFirst');
     const dup = dupes().filter(Boolean).length;
     const bad = items.filter(it => it.state === 'no' && !it.custom && !it.adult).length;
     const adult = items.filter(it => it.state === 'no' && it.adult).length;
@@ -1136,7 +1140,6 @@ function addCard(){
   const inp = [...document.querySelectorAll('#list input[data-act=name]')].pop();
   inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus({ preventScroll: true });
 }
-$('#add').addEventListener('click', addCard);
 $('#list').addEventListener('change', async e => {
   const el = e.target, card = el.closest('.card'); if(!card) return;
   const it = items[card.dataset.i];
