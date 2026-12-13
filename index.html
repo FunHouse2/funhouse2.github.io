@@ -135,6 +135,7 @@ label.thumb{cursor:pointer}label.thumb input{display:none}
 .toast{position:absolute;left:50%;top:16px;z-index:5;transform:translate(-50%,-8px);opacity:0;pointer-events:none;transition:.25s;font:700 18px/1.2 var(--display);color:#1b0a10;background:linear-gradient(180deg,var(--gold-hi),var(--gold));padding:10px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.45);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.home{position:fixed;top:90px;z-index:30}
+.toast.nextpic{z-index:6;font-size:20px}
 .board .msg{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;background:#0d0206}
 
 aside{position:sticky;top:20px}
@@ -217,6 +218,17 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
       </select>
       <p class="desc" data-t="dEvery"></p>
     </div>
+    <div class="field">
+      <label for="after" data-t="afterGuess">After a guess</label>
+      <select id="after">
+        <option value="30" data-t="nSec" data-n="30"></option>
+        <option value="60" data-t="nMin" data-n="1"></option>
+        <option value="120" data-t="nMin" data-n="2"></option>
+        <option value="180" data-t="nMin" data-n="3" selected></option>
+        <option value="300" data-t="nMin" data-n="5"></option>
+      </select>
+      <p class="desc" data-t="dAfter"></p>
+    </div>
     <div class="grp">
       <label class="check"><input type="checkbox" id="shuffle" checked> <span data-t="shuffle">Shuffle the order</span></label>
       <p class="desc" data-t="dShuffle"></p>
@@ -257,6 +269,7 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
       <div id="tiles" class="tiles"></div>
     </div>
     <div id="toast" class="toast" role="status"></div>
+    <div id="nextPic" class="toast nextpic" role="timer" aria-live="off"></div>
   </div>
   <aside class="box">
     <p id="roundTxt"></p>
@@ -313,6 +326,8 @@ const TEXT = {
     dFind: 'Makes one card for every name. Then add a picture to each card: click the picture area or "Upload", or paste a link. A name typed twice is skipped. Adult pictures are blocked automatically.',
     dTiles: 'How many squares cover the picture. More tiles means a harder game.',
     dRound: 'How long players have to guess. When time runs out, the answer is shown. "No limit" means the clock just counts up.',
+    nSec: '{n} s', afterGuess: 'After a guess', dAfter: 'When someone guesses, the whole picture and the answer are shown for this long, then the next picture comes by itself. "Next →" skips the wait.',
+    nextPicIn: 'Next picture in {t}', lastPic: 'That was the last picture. Press "Finish".',
     dEvery: 'How often the game opens a tile by itself, so the picture slowly appears even if nobody clicks.',
     dShuffle: 'Ticked: movies come in a random order. Unticked: they come in the order of your list.',
     dHide: 'Keeps posters blurry on this screen so players can\'t peek. Point at a card to see it clearly.',
@@ -329,7 +344,7 @@ const TEXT = {
     dPause: 'Stops the clock and the automatic tiles. Press again to carry on.',
     dRandom: 'Opens one tile in a random place. Use it when players are stuck.',
     dTilesLeft: 'How many tiles still cover the picture. Fewer tiles means more of the picture is showing.',
-    dGuessed: 'Press when someone names the movie. The game goes straight to the next round and shows the answer at the top for a moment.', toastGuessed: 'Guessed: {a}',
+    dGuessed: 'Press when someone names the movie. All tiles open and the answer is shown; after the time set in "After a guess" the next picture comes by itself.',
     dReveal: 'Gives up on this round: shows the whole picture and the answer.',
     dNav: '"Next" goes to the next picture. "Back" returns to the one before. "Finish" ends the game and clears the movie list for the next game.',
     hideHelp: 'Hide help', showHelp: 'Show help', secMovies: 'Your movies', secSettings: 'Game settings', secRounds: 'Rounds',
@@ -381,6 +396,8 @@ const TEXT = {
     dFind: 'Создаёт карточку для каждого названия. Затем добавьте картинку в каждую: нажмите на место для картинки или «Загрузить», либо вставьте ссылку. Повторное название пропускается. Картинки для взрослых блокируются автоматически.',
     dTiles: 'Сколько квадратов закрывает картинку. Чем больше плиток, тем сложнее игра.',
     dRound: 'Сколько времени есть на угадывание. Когда время выйдет, покажется ответ. «Без ограничения»: часы просто идут вперёд.',
+    nSec: '{n} с', afterGuess: 'После угадывания', dAfter: 'Когда кто-то угадал, вся картинка и ответ видны столько времени, затем следующая картинка появится сама. «Далее →» пропускает ожидание.',
+    nextPicIn: 'Следующая картинка через {t}', lastPic: 'Это была последняя картинка. Нажмите «Завершить».',
     dEvery: 'Как часто игра сама открывает плитку, чтобы картинка постепенно появлялась, даже если никто не нажимает.',
     dShuffle: 'С галочкой фильмы идут в случайном порядке. Без галочки — в порядке вашего списка.',
     dHide: 'Постеры на этом экране размыты, чтобы игроки не подсмотрели. Наведите на карточку, чтобы увидеть её чётко.',
@@ -397,7 +414,7 @@ const TEXT = {
     dPause: 'Останавливает часы и авто-открытие плиток. Нажмите ещё раз, чтобы продолжить.',
     dRandom: 'Открывает одну плитку в случайном месте. Помогает, когда игроки застряли.',
     dTilesLeft: 'Сколько плиток ещё закрывает картинку. Чем их меньше, тем больше видно.',
-    dGuessed: 'Нажмите, когда кто-то назвал фильм. Игра сразу перейдёт к следующему раунду, а ответ ненадолго появится сверху.', toastGuessed: 'Угадали: {a}',
+    dGuessed: 'Нажмите, когда кто-то назвал фильм. Все плитки откроются и появится ответ; через время из «После угадывания» сама появится следующая картинка.',
     dReveal: 'Сдаться в этом раунде: показать всю картинку и ответ.',
     dNav: '«Далее» — следующая картинка. «Назад» — предыдущая. «Завершить» заканчивает игру и очищает список фильмов для следующей игры.',
     hideHelp: 'Скрыть подсказки', showHelp: 'Показать подсказки', secMovies: 'Ваши фильмы', secSettings: 'Настройки игры', secRounds: 'Раунды',
@@ -488,7 +505,7 @@ let items = [];
 let deck = [], cur = 0, awarded = {}; // awarded[round] = tiles left when guessed, or false (not guessed)
 
 // ---------- persistence ----------
-const SETTINGS = ['grid','round','every'], CHECKS = ['shuffle','hide'];
+const SETTINGS = ['grid','round','every','after'], CHECKS = ['shuffle','hide'];
 const picsMode = 'manual'; // no automatic search: the teacher adds every picture
 function showPics(){
   const f = document.querySelector('#find'); if(f) f.textContent = t('findManual');
@@ -1232,7 +1249,7 @@ let timedOut = {};
 
 function loadRound(){
   const m = deck[cur], [cols, rows] = $('#grid').value.split('x').map(Number);
-  stopTimer(); gameOver = false;
+  stopTimer(); stopNextPic(); gameOver = false;
   $('#answer').hidden = true;
   $('#board').querySelector('.msg')?.remove();
   setGrid(false);
@@ -1333,11 +1350,28 @@ $('#tiles').addEventListener('click', e => {
 });
 $('#guessed').addEventListener('click', () => {
   if(awarded[cur] !== undefined) return;
-  const a = answerOf(deck[cur].it);
-  endRound(true);
-  if(cur < deck.length - 1){ cur++; loadRound(); flash(t('toastGuessed', { a })); }
-  else $('#next').click(); // last round: straight to the final score
+  endRound(true); // the whole picture and the answer are shown; the game goes on
+  startNextPic();
 });
+// after a guess: show the picture for a while, counting down on top, then the next round comes by itself
+let nextPicT = null, nextPicLeft = 0;
+const AFTER = () => +$('#after').value || 180;
+function stopNextPic(){ clearInterval(nextPicT); nextPicT = null; $('#nextPic').classList.remove('on'); }
+function drawNextPic(){
+  $('#nextPic').textContent = t('nextPicIn', { t: `${Math.floor(nextPicLeft / 60)}:${String(nextPicLeft % 60).padStart(2, '0')}` });
+}
+function startNextPic(){
+  stopNextPic();
+  const el = $('#nextPic');
+  if(cur >= deck.length - 1){ el.textContent = t('lastPic'); el.classList.add('on'); return; }
+  nextPicLeft = AFTER(); drawNextPic(); el.classList.add('on');
+  const round = cur;
+  nextPicT = setInterval(() => {
+    if(cur !== round || $('#play').hidden){ stopNextPic(); return; }
+    nextPicLeft--; drawNextPic();
+    if(nextPicLeft <= 0){ stopNextPic(); cur++; loadRound(); }
+  }, 1000);
+}
 // a finished game clears the movie list, so the next game starts fresh (settings are kept)
 function resetList(){
   items = []; $('#titles').value = '';
@@ -1362,7 +1396,7 @@ $('#pause').addEventListener('click', () => { paused = !paused; drawTimer(); });
 $('#next').addEventListener('click', () => {
   if(cur < deck.length - 1){ cur++; loadRound(); return; }
   if(awarded[cur] === undefined){ awarded[cur] = false; revealAll(false); update(); }
-  stopTimer(); gameOver = true;
+  stopTimer(); stopNextPic(); gameOver = true;
   // finished: clear the list and go back to the home (setup) screen, with the score in the status line
   const g = Object.values(awarded).filter(v => v !== false).length, n = deck.length;
   resetList();
