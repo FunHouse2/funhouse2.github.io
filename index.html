@@ -178,14 +178,6 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
     <h2 data-t="secSettings">Game settings</h2>
     <div class="setgrid">
     <div class="field">
-      <span class="lbl" data-t="picsBy">Pictures</span>
-      <div class="seg" id="pics" role="group">
-        <button type="button" data-pics="ai" class="on" data-t="picsAi">🤖 AI finds them</button>
-        <button type="button" data-pics="manual" data-t="picsManual">✋ I add them</button>
-      </div>
-      <p class="desc" data-t="dPics"></p>
-    </div>
-    <div class="field">
       <label for="grid" data-t="tiles">Tiles</label>
       <select id="grid">
         <option value="5x5" data-t="nTiles" data-n="25" selected></option>
@@ -318,14 +310,14 @@ const TEXT = {
     titleA: 'Break the tiles,', titleB: 'guess the movie', setup: 'Setup', play: 'Play', topSetup: '⚙ Setup', topStart: '▶ Start game', topBack: '↩ Back to game',
     titlesLabel: 'Movie names, one per line', titlesPh: 'For example:\nHome Alone\nЁлки\nThe Lion King',
     titlesHint: 'Type one movie per line, in Russian or English. To pick a remake, add the year, e.g. "The Grinch 2018".',
-    dFind: 'Checks every name on Wikipedia, then looks for scenes from the film. Real films get a green card with a random scene (or the poster if no scene is found). Misspelled or made-up names turn red. A film typed twice is skipped. Films for adults only and pictures with adult content are left out automatically.',
+    dFind: 'Makes one card for every name in the list. A name typed twice is skipped. Then add a picture to each card: "Upload" a file or paste a link. Adult pictures are blocked automatically.',
     dTiles: 'How many squares cover the picture. More tiles means a harder game.',
     dRound: 'How long players have to guess. When time runs out, the answer is shown. "No limit" means the clock just counts up.',
     dEvery: 'How often the game opens a tile by itself, so the picture slowly appears even if nobody clicks.',
     dShuffle: 'Ticked: movies come in a random order. Unticked: they come in the order of your list.',
     dHide: 'Keeps posters blurry on this screen so players can\'t peek. Point at a card to see it clearly.',
     dStart: 'Starts the game with every green card and your photos. Red cards are left out. Every new game picks a different random scene.',
-    dCards: 'Each card below is one round. "Other picture" switches to another scene of the same film (the poster comes last). "Upload" or pasting a link puts in your own picture instead.',
+    dCards: 'Each card below is one round. Add its picture with "Upload" or by pasting a link. Cards without a picture are red and are left out of the game.',
     kpLooking: 'Looking for scenes on Kinopoisk…', kpBadKey: 'Kinopoisk did not accept the key. Using what Wikipedia has.',
     adultFilm: 'Blocked: this film is rated 18+.', adultLog: 'Rated 18+ on Kinopoisk: the film is left out of the game.',
     safetyLog: 'Checking pictures for adult content…', safetyDone: '{n} picture(s) removed as not suitable.',
@@ -384,14 +376,14 @@ const TEXT = {
     titleA: 'Разбей плитки,', titleB: 'угадай фильм', setup: 'Настройка', play: 'Игра', topSetup: '⚙ Настройка', topStart: '▶ Начать игру', topBack: '↩ Вернуться к игре',
     titlesLabel: 'Названия фильмов, по одному в строке', titlesPh: 'Например:\nОдин дома\nЁлки\nThe Lion King',
     titlesHint: 'Пишите по одному фильму в строке, по-русски или по-английски. Чтобы выбрать ремейк, добавьте год, например «Гринч 2018».',
-    dFind: 'Проверяет каждое название по Википедии и ищет кадры из фильма. Настоящие фильмы получают зелёную карточку со случайным кадром (или постером, если кадров нет). Ошибки и выдуманные названия краснеют. Фильм, введённый дважды, пропускается. Фильмы только для взрослых и картинки со взрослым контентом убираются автоматически.',
+    dFind: 'Создаёт карточку для каждого названия из списка. Повторное название пропускается. Затем добавьте картинку в каждую карточку: «Загрузить» файл или вставьте ссылку. Картинки для взрослых блокируются автоматически.',
     dTiles: 'Сколько квадратов закрывает картинку. Чем больше плиток, тем сложнее игра.',
     dRound: 'Сколько времени есть на угадывание. Когда время выйдет, покажется ответ. «Без ограничения»: часы просто идут вперёд.',
     dEvery: 'Как часто игра сама открывает плитку, чтобы картинка постепенно появлялась, даже если никто не нажимает.',
     dShuffle: 'С галочкой фильмы идут в случайном порядке. Без галочки — в порядке вашего списка.',
     dHide: 'Постеры на этом экране размыты, чтобы игроки не подсмотрели. Наведите на карточку, чтобы увидеть её чётко.',
     dStart: 'Запускает игру со всеми зелёными карточками и вашими фото. Красные карточки не участвуют. В каждой новой игре выбирается другой случайный кадр.',
-    dCards: 'Каждая карточка ниже — это один раунд. «Другая картинка» переключает на другой кадр того же фильма (постер — в конце). «Загрузить» или ссылка ставят вашу собственную картинку.',
+    dCards: 'Каждая карточка ниже — это один раунд. Добавьте картинку кнопкой «Загрузить» или вставьте ссылку. Карточки без картинки красные и в игру не попадают.',
     kpLooking: 'Ищу кадры на Кинопоиске…', kpBadKey: 'Кинопоиск не принял ключ. Используются картинки из Википедии.',
     adultFilm: 'Заблокировано: фильм 18+.', adultLog: 'На Кинопоиске фильм 18+: он не участвует в игре.',
     safetyLog: 'Проверяю картинки на взрослый контент…', safetyDone: 'Убрано неподходящих картинок: {n}.',
@@ -493,7 +485,7 @@ let deck = [], cur = 0, awarded = {}; // awarded[round] = tiles left when guesse
 
 // ---------- persistence ----------
 const SETTINGS = ['grid','round','every'], CHECKS = ['shuffle','hide'];
-let picsMode = 'ai'; // 'ai': the game finds pictures; 'manual': the teacher adds every picture
+const picsMode = 'manual'; // no automatic search: the teacher adds every picture
 function showPics(){
   document.querySelectorAll('[data-pics]').forEach(b => { b.classList.toggle('on', b.dataset.pics === picsMode); b.setAttribute('aria-pressed', b.dataset.pics === picsMode); });
   const f = document.querySelector('#find'); if(f) f.textContent = t(picsMode === 'manual' ? 'findManual' : 'find');
@@ -502,7 +494,6 @@ function save(){
   const s = {}; // only settings are kept between visits
   SETTINGS.forEach(k => s[k] = $('#'+k).value);
   CHECKS.forEach(k => s[k] = $('#'+k).checked);
-  s.pics = picsMode;
   try{ localStorage.setItem(KEY, JSON.stringify(s)); }
   catch(e){ setStatus(() => t('storageFull')); }
 }
@@ -515,7 +506,6 @@ function load(){
       el.value = s[k];
     });
     CHECKS.forEach(k => { if(s[k] != null) $('#'+k).checked = s[k]; });
-    if(s.pics === 'manual') picsMode = 'manual';
     // the movie list is not restored: every visit starts with an empty list
   }catch(e){}
 }
@@ -984,7 +974,6 @@ function renderList(){
       ${it.photo ? `<input type="text" data-act="name" value="${esc(it.q)}" placeholder="${esc(t('photoAnswer'))}" aria-label="${esc(t('photoAnswer'))}">` : `<h3>${esc(it.q)}</h3>`}
       <small>${info}</small>
       <div class="acts">
-        ${it.photo ? '' : `<button data-act="next" ${it.cands?.length > 1 && !it.custom ? '' : 'disabled'}>${t('otherPoster')}</button>`}
         <label class="filebtn">${t(it.photo ? 'replace' : 'upload')}<input type="file" accept="image/*" data-act="file"></label>
       </div>
       ${it.photo ? '' : `<input type="text" placeholder="${esc(t('pasteUrl'))}" data-act="url" value="${it.custom && !it.custom.startsWith('data:') ? esc(it.custom) : ''}">`}
@@ -1369,16 +1358,10 @@ $('#topStart').addEventListener('click', () => {
   else scrollTo(0, 0);
 });
 $('#find').addEventListener('click', findAll);
-document.querySelectorAll('[data-pics]').forEach(b => b.addEventListener('click', () => {
-  if(picsMode === b.dataset.pics) return;
-  picsMode = b.dataset.pics; showPics(); save();
-  if(items.length) findAll(); // remake the cards for the new mode
-}));
 $('#hide').addEventListener('change', () => { renderList(); save(); });
 [...SETTINGS, ...CHECKS].forEach(k => $('#'+k).addEventListener('change', save));
 
 load(); applyLang(); showPics(); show('setup');
-setTimeout(library, 500);
 // browsers like to refill text boxes on reload or Back: always start with an empty list
 $('#titles').value = '';
 addEventListener('pageshow', e => { if(e.persisted){ items = []; $('#titles').value = ''; renderList(); show('setup'); } });
