@@ -200,6 +200,7 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
     <div class="field">
       <label for="every" data-t="autoOpen">Auto-open a tile</label>
       <select id="every">
+        <option value="2" data-t="everyN" data-n="2"></option>
         <option value="5" data-t="everyN" data-n="5"></option>
         <option value="10" data-t="everyN" data-n="10"></option>
         <option value="15" data-t="everyN" data-n="15"></option>
@@ -496,13 +497,16 @@ function load(){
 // Step 3: rank verified films by title match and year.
 // Step 4: take the poster from the infobox; also fetch the other language's poster for the same film.
 const cyr = s => /[а-яё]/i.test(s);
-const FILM = { en: /\{\{\s*Infobox (?:film|television film)\b/i, ru: /\{\{\s*(?:Фильм|Мультфильм|Телефильм)\s*[\n|}]/i };
+const FILM = { en: /\{\{\s*Infobox (?:film\b|television film\b|television\s*[\n|}]|animanga)/i, ru: /\{\{\s*(?:Фильм|Мультфильм|Телефильм|Телесериал|Мультсериал|Аниме)\s*[\n|}]/i };
 const IMG = /\|\s*(?:image|Изображение|Постер|Афиша)\s*=\s*(?:\[\[(?:File|Image|Файл|Изображение):)?\s*([^\n|\]{}]+?\.(?:jpe?g|png|webp))/i;
 const norm = s => s.toLowerCase().replace(/ё/g,'е').replace(/\s*\([^)]*\)\s*/g,' ').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const clean = s => (s || '').replace(/\s*\([^)]*(?:film|фильм)[^)]*\)/i, '').trim();
+const clean = s => (s || '').replace(/\s*\([^)]*(?:film|фильм|series|сериал|TV|program|show|anime|аниме)[^)]*\)/i, '').trim();
 
-async function getJSON(u){
-  const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); if(!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+async function getJSON(u, tries = 2){
+  const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
+  // Wikipedia sometimes says 'too many requests' when several films are checked at once: wait a moment and ask again
+  if((r.status === 429 || r.status >= 500) && tries > 1){ await new Promise(ok => setTimeout(ok, 800 + Math.random() * 700)); return getJSON(u, tries - 1); }
+  if(!r.ok) throw new Error('HTTP ' + r.status); return r.json();
 }
 const api = lang => `https://${lang}.wikipedia.org/w/api.php?format=json&origin=*&action=query`;
 const wikitext = p => p.revisions?.[0]?.slots?.main?.['*'] || '';
@@ -511,8 +515,8 @@ function yearOf(text, title, lang){
   const m = title.match(/\b(1[89]\d\d|20\d\d)\b/);
   if(m) return m[1];
   const f = lang === 'en'
-    ? text.match(/\|\s*released\s*=[^\n]*?\b(1[89]\d\d|20\d\d)\b/i) || text.match(/is an? (1[89]\d\d|20\d\d)\b/)
-    : text.match(/\|\s*Год\s*=[^\n]*?\b(1[89]\d\d|20\d\d)\b/i) || text.match(/\b(1[89]\d\d|20\d\d)\s*год/);
+    ? text.match(/\|\s*(?:released|first_aired)\s*=[^\n]*?\b(1[89]\d\d|20\d\d)\b/i) || text.match(/is an? (1[89]\d\d|20\d\d)\b/)
+    : text.match(/\|\s*(?:Год|Годы|Период|дата начала)\s*=[^\n]*?\b(1[89]\d\d|20\d\d)\b/i) || text.match(/\b(1[89]\d\d|20\d\d)\s*год/);
   return f ? f[1] : '';
 }
 
@@ -543,6 +547,7 @@ function similar(q, title){
   const a = norm(q), b = norm(title);
   if(!a || !b) return false;
   if(a === b || b.includes(a) || a.includes(b)) return true;
+  if(a.replace(/ /g, '') === b.replace(/ /g, '')) return true;
   const qw = a.split(' '), tw = new Set(b.split(' '));
   if(qw.filter(w => tw.has(w)).length / qw.length >= .6) return true;
   return 1 - lev(a, b) / Math.max(a.length, b.length) >= .75;
@@ -553,6 +558,22 @@ async function suggest(lang, title){
   const j = await getJSON(`${api(lang)}&list=search&srsearch=${enc(title + suffix(lang))}&srinfo=suggestion&srlimit=1&srprop=`).catch(() => ({}));
   const s = j.query?.searchinfo?.suggestion || '';
   return s.replace(/\s+(film|фильм)$/i, '').trim();
+}
+
+const VARIANTS = { en: ['', ' (film)', ' (TV series)', ' (animated series)'], ru: ['', ' (фильм)', ' (мультсериал)', ' (телесериал)', ' (мультфильм)'] };
+async function filmPages(lang, title){
+  const j = await getJSON(`${api(lang)}&list=search&srsearch=${enc(title)}&srlimit=4&srprop=`);
+  const names = [...new Set((j.query?.search || []).flatMap(r => VARIANTS[lang].map(v => r.title.replace(/\s*\([^)]*\)$/, '') + v)))].slice(0, 40);
+  if(!names.length) return [];
+  const other = lang === 'en' ? 'ru' : 'en';
+  const k = await getJSON(`${api(lang)}&prop=revisions|langlinks&rvprop=content&rvslots=main&rvsection=0&lllang=${other}&lllimit=max&redirects=1&titles=${enc(names.join('|'))}`);
+  return Object.values(k.query?.pages || {}).filter(p => p.revisions).map(p => {
+    const text = wikitext(p);
+    if(!FILM[lang].test(text)) return null;
+    const m = text.match(IMG);
+    return { title: p.title, lang, index: 50 + names.indexOf(p.title), year: yearOf(text, p.title, lang),
+             file: m ? 'File:' + m[1].trim() : '', link: p.langlinks?.[0]?.['*'] || '' };
+  }).filter(Boolean);
 }
 
 async function searchFilms(lang, title){
@@ -706,7 +727,7 @@ async function kpScenes(film){
   }
   for(const name of [...new Set([film.names?.ru, film.names?.en, film.name].filter(Boolean))]){
     const j = await kpGet(`/v2.1/films/search-by-keyword?keyword=${enc(name)}&page=1`);
-    const films = (j.films || []).filter(f => !/SERIES|SHOW/i.test(f.type || ''));
+    const films = j.films || [];
     if(!films.length) continue;
     const y = parseInt(film.year);
     // only the same film counts: matching name AND year (±1). A different film's pictures are never used.
@@ -734,7 +755,9 @@ async function agent(it, say){
     say(t('searchWiki', { l: t('lang' + lang) }));
     let hits, term = q;
     try{
-      hits = (await searchFilms(lang, term)).filter(h => similar(term, h.title) || hasWords(term, h.title));
+      // two searches at once: '<name> film', and the plain name with its film / TV-series pages
+      const [a, b] = await Promise.all([searchFilms(lang, term), filmPages(lang, term).catch(() => [])]);
+      hits = [...a, ...b.filter(h => !a.some(x => x.title === h.title))].filter(h => similar(term, h.title) || hasWords(term, h.title));
       if(!hits.length){
         const s = await suggest(lang, term);
         if(s && norm(s) !== norm(term)){
@@ -932,7 +955,7 @@ function prefetch(){
     if(u && !u.startsWith('data:') && !ready.has(u)) preload(u);
   });
 }
-const CACHE = 'break-tiles-films', CACHE_DAYS = 14, CACHE_V = 5; // raise CACHE_V when film matching changes
+const CACHE = 'break-tiles-films', CACHE_DAYS = 14, CACHE_V = 6; // raise CACHE_V when film matching changes
 function cacheGet(q){
   try{
     const c = JSON.parse(localStorage.getItem(CACHE) || '{}')[norm(q)];
