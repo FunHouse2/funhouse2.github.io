@@ -91,6 +91,9 @@ select option{color:#000;background:#fff}
 .card:hover{transform:translateY(-3px);border-color:var(--line);box-shadow:0 18px 40px -18px rgba(0,0,0,.8)}
 .card.no{border-color:rgba(255,143,143,.45);background:linear-gradient(180deg,rgba(255,90,90,.08),rgba(255,90,90,.02))}
 .card.dup .thumb{opacity:.35}
+label.thumb{cursor:pointer}label.thumb input{display:none}
+.addcard{width:100%;margin-top:16px;min-height:64px;border:2px dashed var(--line);background:rgba(255,255,255,.03);font-size:16px;font-weight:600}
+.card input[data-act=name]{font-weight:600}
 .thumb{position:relative;overflow:hidden;aspect-ratio:16/10;border-radius:11px;background:#1d050b center/cover no-repeat;display:grid;place-items:center;text-align:center;font-size:13px;color:var(--mute);padding:8px;box-shadow:0 12px 26px -12px rgba(0,0,0,.9),inset 0 0 0 1px rgba(255,255,255,.07);transition:filter .25s}
 .thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.14),transparent 42%);pointer-events:none}
 .blur .thumb{filter:blur(14px) saturate(1.2)}
@@ -227,17 +230,13 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
   <div class="panel">
     <div class="box">
     <h2 data-t="secMovies">Your movies</h2>
-    <div class="field">
-      <label for="titles" data-t="titlesLabel">Movie names, one per line</label>
-      <textarea id="titles" rows="9" spellcheck="false" autocomplete="off" data-tp="titlesPh"></textarea>
-      <p class="desc" data-t="titlesHint"></p>
+    <textarea id="titles" hidden></textarea><button id="find" hidden></button>
+    <div class="grp">
+      <button id="add" class="primary" data-t="addMovie">+ Add movie</button>
+      <p class="desc" data-t="dAdd"></p>
     </div>
     <div class="grp">
-      <button id="find" class="primary" data-t="find">Check movies &amp; find posters</button>
-      <p class="desc" data-t="dFind"></p>
-    </div>
-    <div class="grp">
-      <label class="filebtn"><span data-t="photos">Add your own photos</span><input id="photos" type="file" accept="image/*" multiple></label>
+      <label class="filebtn"><span data-t="photos">Add several pictures at once</span><input id="photos" type="file" accept="image/*" multiple></label>
       <p class="desc" data-t="photosHint"></p>
     </div>
     </div>
@@ -247,6 +246,7 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
     <h2 data-t="secRounds">Rounds</h2>
     <p class="desc" data-t="dCards"></p>
     <div id="list" class="list blur"></div>
+    <button id="add2" class="addcard" data-t="addMovie">+ Add movie</button>
   </div>
 </section>
 
@@ -317,7 +317,7 @@ const TEXT = {
     dShuffle: 'Ticked: movies come in a random order. Unticked: they come in the order of your list.',
     dHide: 'Keeps posters blurry on this screen so players can\'t peek. Point at a card to see it clearly.',
     dStart: 'Starts the game with every green card and your photos. Red cards are left out. Every new game picks a different random scene.',
-    dCards: 'Each card below is one round. Add its picture with "Upload" or by pasting a link. Cards without a picture are red and are left out of the game.',
+    dCards: 'Each card is one round: its name is the answer, its picture is hidden under the tiles. Cards that still need a name or picture are red and are left out of the game.',
     kpLooking: 'Looking for scenes on Kinopoisk…', kpBadKey: 'Kinopoisk did not accept the key. Using what Wikipedia has.',
     adultFilm: 'Blocked: this film is rated 18+.', adultLog: 'Rated 18+ on Kinopoisk: the film is left out of the game.',
     safetyLog: 'Checking pictures for adult content…', safetyDone: '{n} picture(s) removed as not suitable.',
@@ -334,12 +334,14 @@ const TEXT = {
     dReveal: 'Gives up on this round: shows the whole picture and the answer.',
     dNav: '"Next" goes to the next picture. "Back" returns to the one before. "Finish" ends the game and clears the movie list for the next game.',
     hideHelp: 'Hide help', showHelp: 'Show help', secMovies: 'Your movies', secSettings: 'Game settings', secRounds: 'Rounds',
-    find: 'Check movies & find scenes', photos: 'Add your own photos',
-    photosHint: "Use any picture from your computer or phone, not just movies. After adding it, type the answer under the picture.",
+    find: 'Check movies & find scenes', photos: 'Add several pictures at once',
+    photosHint: 'Choose many pictures in one go: each becomes a card named after its file. Fix the names on the cards.',
     tiles: 'Tiles', nTiles: '{n} tiles', roundTime: 'Round time', nMin: '{n} min',
+    addFirst: 'Press "+ Add movie" to make the first card.', addMovie: '+ Add movie', dAdd: 'Each click adds a card. Type the movie name on it, then add its picture: click the picture area or "Upload", or paste a link.',
+    namePh: 'Movie name', needName: 'Type the movie name', needPic: 'Add a picture', needBoth: 'Type the name and add a picture', readyCard: 'Ready ✓', clickToAdd: 'Click to add a picture',
     picsBy: 'Pictures', picsAi: '🤖 AI finds them', picsManual: '✋ I add them',
     dPics: '"AI finds them": the game checks each movie and finds a real scene by itself. "I add them": no searching; each card gets an Upload button and a link box for your own picture.',
-    sumNeedPic: '{n} without a picture', manualAll: 'Every card has a picture. Press Start game.',
+    sumNeedPic: '{n} not ready (name or picture missing)', manualAll: 'Every card has a picture. Press Start game.',
     manualCard: 'Add a picture: Upload, or paste a link.', findManual: 'Make cards', manualReady: 'Cards are ready. Add a picture to each one, then press Start game.',
     wikiDown: 'Wikipedia is not reachable from here: checking with Wikidata and Kinopoisk instead.',
     autoOpen: 'Auto-open a tile', everyN: 'every {n} s', everyMin: 'every 1 min', never: 'never', noLimit: 'No limit',
@@ -383,7 +385,7 @@ const TEXT = {
     dShuffle: 'С галочкой фильмы идут в случайном порядке. Без галочки — в порядке вашего списка.',
     dHide: 'Постеры на этом экране размыты, чтобы игроки не подсмотрели. Наведите на карточку, чтобы увидеть её чётко.',
     dStart: 'Запускает игру со всеми зелёными карточками и вашими фото. Красные карточки не участвуют. В каждой новой игре выбирается другой случайный кадр.',
-    dCards: 'Каждая карточка ниже — это один раунд. Добавьте картинку кнопкой «Загрузить» или вставьте ссылку. Карточки без картинки красные и в игру не попадают.',
+    dCards: 'Каждая карточка — один раунд: название — это ответ, картинка прячется под плитками. Карточки без названия или картинки красные и в игру не попадают.',
     kpLooking: 'Ищу кадры на Кинопоиске…', kpBadKey: 'Кинопоиск не принял ключ. Используются картинки из Википедии.',
     adultFilm: 'Заблокировано: фильм 18+.', adultLog: 'На Кинопоиске фильм 18+: он не участвует в игре.',
     safetyLog: 'Проверяю картинки на взрослый контент…', safetyDone: 'Убрано неподходящих картинок: {n}.',
@@ -400,12 +402,14 @@ const TEXT = {
     dReveal: 'Сдаться в этом раунде: показать всю картинку и ответ.',
     dNav: '«Далее» — следующая картинка. «Назад» — предыдущая. «Завершить» заканчивает игру и очищает список фильмов для следующей игры.',
     hideHelp: 'Скрыть подсказки', showHelp: 'Показать подсказки', secMovies: 'Ваши фильмы', secSettings: 'Настройки игры', secRounds: 'Раунды',
-    find: 'Проверить фильмы и найти кадры', photos: 'Добавить свои фото',
-    photosHint: 'Любая картинка с компьютера или телефона, не только из фильмов. После добавления впишите ответ под картинкой.',
+    find: 'Проверить фильмы и найти кадры', photos: 'Добавить сразу несколько картинок',
+    photosHint: 'Выберите сразу много картинок: каждая станет карточкой с именем файла. Исправьте названия на карточках.',
     tiles: 'Плитки', nTiles: '{n} плиток', roundTime: 'Время раунда', nMin: '{n} мин',
+    addFirst: 'Нажмите «+ Добавить фильм», чтобы создать первую карточку.', addMovie: '+ Добавить фильм', dAdd: 'Каждое нажатие добавляет карточку. Впишите в неё название фильма, затем добавьте картинку: нажмите на место для картинки или «Загрузить», либо вставьте ссылку.',
+    namePh: 'Название фильма', needName: 'Впишите название фильма', needPic: 'Добавьте картинку', needBoth: 'Впишите название и добавьте картинку', readyCard: 'Готово ✓', clickToAdd: 'Нажмите, чтобы добавить картинку',
     picsBy: 'Картинки', picsAi: '🤖 Ищет ИИ', picsManual: '✋ Добавлю сам',
     dPics: '«Ищет ИИ»: игра проверяет каждый фильм и сама находит настоящий кадр. «Добавлю сам»: без поиска; у каждой карточки есть кнопка «Загрузить» и поле для ссылки на вашу картинку.',
-    sumNeedPic: 'без картинки: {n}', manualAll: 'У всех карточек есть картинки. Нажмите «Начать игру».',
+    sumNeedPic: 'не готово (нет названия или картинки): {n}', manualAll: 'У всех карточек есть картинки. Нажмите «Начать игру».',
     manualCard: 'Добавьте картинку: «Загрузить» или вставьте ссылку.', findManual: 'Создать карточки', manualReady: 'Карточки готовы. Добавьте картинку в каждую и нажмите «Начать игру».',
     wikiDown: 'Википедия отсюда недоступна: проверяю через Wikidata и Кинопоиск.',
     autoOpen: 'Авто-открытие', everyN: 'каждые {n} с', everyMin: 'каждую минуту', never: 'никогда', noLimit: 'Без ограничения',
@@ -909,7 +913,7 @@ async function finish(film, facts, cands, say, kpPoster){
 
 // ---------- setup list ----------
 const urlOf = it => it.custom || it.cands?.[it.pick]?.url || '';
-const playable = it => !!urlOf(it) && (!it.custom || it.customOk === it.custom) && (it.photo || it.state === 'ok' || (!!it.custom && !it.adult));
+const playable = it => !!urlOf(it) && (!it.photo || !!it.q) && (!it.custom || it.customOk === it.custom) && (it.photo || it.state === 'ok' || (!!it.custom && !it.adult));
 // your own pictures (uploads, links, and ones saved before the safety check existed)
 async function checkCustoms(){
   for(const it of items.filter(it => it.custom && it.customOk !== it.custom)){
@@ -954,6 +958,9 @@ function spreadPosters(){
   });
 }
 
+// what a hand-made card still needs
+const cardNeed = it => !it.q && !it.custom ? 'needBoth' : !it.q ? 'needName' : !it.custom ? 'needPic' : '';
+function cardInfo(it){ const n = cardNeed(it); return n ? `<span class="bad">${t(n)}</span>` : `<span class="ok">${t('readyCard')}</span>`; }
 function renderList(){
   const dup = dupes();
   $('#list').classList.toggle('blur', $('#hide').checked);
@@ -961,22 +968,23 @@ function renderList(){
     const url = urlOf(it), c = it.cands?.[it.pick], d = dup[i];
     let info;
     if(d) info = `<span class="bad">${esc(t(d.kind, { a: items[d.of].q }))}</span>`;
-    else if(it.photo) info = `<span class="ok">${t('yourPhoto')}</span>`;
+    else if(it.photo) info = cardInfo(it);
     else if(it.state === 'busy') info = t('working');
     else if(it.state === 'manual') info = it.custom ? `<span class="ok">${t('yourImage')}</span>` : `<span class="bad">${t('manualCard')}</span>`;
     else if(it.state === 'no') info = `<span class="bad">${t(it.adult ? 'adultFilm' : it.custom ? 'notFoundCustom' : 'notFound')}</span>`;
     else if(it.state === 'ok') info = `<span class="ok">${esc(t('verified', { a: answerOf(it) }))}</span>` + (it.custom ? ' · ' + t('yourImage') : !c ? `<br><span class="bad">${t('noPoster')}</span>` : c.type === 'scene' ? `<br>${t('sceneN', { i: it.pick + 1, n: it.scenes })} · ${esc(c.src)}` : `<br>${t(it.scenes ? 'posterWord' : 'posterOnly')} · ${esc(c.src)}`);
     else info = t('notChecked');
-    const red = d || ((it.state === 'no' || it.state === 'manual') && (!it.custom || it.adult));
+    const red = d || (it.photo && cardNeed(it)) || ((it.state === 'no' || it.state === 'manual') && (!it.custom || it.adult));
     return `<div class="card${red ? ' no' : ''}${d ? ' dup' : ''}" data-i="${i}">
       ${it.photo ? `<button class="x" data-act="del">${t('remove')}</button>` : ''}
-      <div class="thumb" style="${url ? `background-image:url('${esc(url).replace(/'/g,'%27')}')` : ''}">${url ? '' : it.state === 'busy' ? t('searching') : t('noImage')}</div>
-      ${it.photo ? `<input type="text" data-act="name" value="${esc(it.q)}" placeholder="${esc(t('photoAnswer'))}" aria-label="${esc(t('photoAnswer'))}">` : `<h3>${esc(it.q)}</h3>`}
+      ${it.photo ? `<input type="text" data-act="name" value="${esc(it.q)}" placeholder="${esc(t('namePh'))}" aria-label="${esc(t('namePh'))}">` : ''}
+      <label class="thumb" style="${url ? `background-image:url('${esc(url).replace(/'/g,'%27')}')` : ''}">${url ? '' : it.state === 'busy' ? t('searching') : t(it.photo ? 'clickToAdd' : 'noImage')}<input type="file" accept="image/*" data-act="file"></label>
+      ${it.photo ? '' : `<h3>${esc(it.q)}</h3>`}
       <small>${info}</small>
       <div class="acts">
-        <label class="filebtn">${t(it.photo ? 'replace' : 'upload')}<input type="file" accept="image/*" data-act="file"></label>
+        <label class="filebtn">${t(it.custom ? 'replace' : 'upload')}<input type="file" accept="image/*" data-act="file"></label>
       </div>
-      ${it.photo ? '' : `<input type="text" placeholder="${esc(t('pasteUrl'))}" data-act="url" value="${it.custom && !it.custom.startsWith('data:') ? esc(it.custom) : ''}">`}
+      ${`<input type="text" placeholder="${esc(t('pasteUrl'))}" data-act="url" value="${it.custom && !it.custom.startsWith('data:') ? esc(it.custom) : ''}">`}
     </div>`;
   }).join('');
 }
@@ -1059,11 +1067,12 @@ function applyResult(it, res){
 
 function summary(){
   setStatus(() => {
+    if(!items.length) return t('addFirst');
     const dup = dupes().filter(Boolean).length;
     const bad = items.filter(it => it.state === 'no' && !it.custom && !it.adult).length;
     const adult = items.filter(it => it.state === 'no' && it.adult).length;
-    const noImg = items.filter(it => it.state === 'ok' && !urlOf(it)).length;
-    const need = items.filter(it => it.state === 'manual' && !it.custom).length;
+    const noImg = items.filter(it => it.state === 'ok' && !it.photo && !urlOf(it)).length;
+    const need = items.filter(it => (it.state === 'manual' && !it.custom) || (it.photo && cardNeed(it))).length;
     const parts = [need && t('sumNeedPic', { n: need }), bad && t('sumBad', { n: bad }), adult && t('sumAdult', { n: adult }), noImg && t('sumNoImg', { n: noImg }), dup && t('sumDup', { n: dup })].filter(Boolean);
     if(kpLimit) parts.push(t('sumKpLimit'));
     if(!parts.length) return t(picsMode === 'manual' ? 'manualAll' : 'allVerified');
@@ -1117,6 +1126,22 @@ $('#list').addEventListener('click', e => {
   if(b.dataset.act === 'del'){ items.splice(i, 1); }
   renderList(); save();
 });
+$('#list').addEventListener('input', e => {
+  const el = e.target; if(el.dataset.act !== 'name') return;
+  const card = el.closest('.card'), it = items[card.dataset.i];
+  it.q = el.value.trim();
+  card.classList.toggle('no', !!cardNeed(it));
+  card.querySelector('small').innerHTML = cardInfo(it);
+  save(); summary();
+});
+function addCard(){
+  items.push({ q: '', photo: true, state: 'ok', cands: [], pick: 0, custom: '', log: [] });
+  renderList(); save(); summary();
+  const inp = [...document.querySelectorAll('#list input[data-act=name]')].pop();
+  inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus({ preventScroll: true });
+}
+$('#add').addEventListener('click', addCard);
+$('#add2').addEventListener('click', addCard);
 $('#list').addEventListener('change', async e => {
   const el = e.target, card = el.closest('.card'); if(!card) return;
   const it = items[card.dataset.i];
@@ -1124,7 +1149,7 @@ $('#list').addEventListener('change', async e => {
     const u = el.value.trim(), bad = u ? await safeCustom(u) : '';
     if(bad) setStatus(() => t(bad)); else { it.custom = u; it.customOk = u; if(u) summary(); }
   }
-  if(el.dataset.act === 'name'){ it.q = el.value.trim(); }
+  if(el.dataset.act === 'name'){ it.q = el.value.trim(); save(); summary(); return; }
   if(el.dataset.act === 'file' && el.files[0]){
     try{
       const custom = await readImage(el.files[0]), bad = await safeCustom(custom);
@@ -1361,7 +1386,7 @@ $('#find').addEventListener('click', findAll);
 $('#hide').addEventListener('change', () => { renderList(); save(); });
 [...SETTINGS, ...CHECKS].forEach(k => $('#'+k).addEventListener('change', save));
 
-load(); applyLang(); showPics(); show('setup');
+load(); applyLang(); showPics(); show('setup'); summary();
 // browsers like to refill text boxes on reload or Back: always start with an empty list
 $('#titles').value = '';
 addEventListener('pageshow', e => { if(e.persisted){ items = []; $('#titles').value = ''; renderList(); show('setup'); } });
