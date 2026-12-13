@@ -235,10 +235,7 @@ kbd{font:600 11.5px var(--body);border:1px solid var(--line);background:rgba(255
       <textarea id="titles" rows="9" spellcheck="false" autocomplete="off" data-tp="titlesPh"></textarea>
       <p class="desc" data-t="titlesHint"></p>
     </div>
-    <div class="grp">
-      <button id="find" class="primary" data-t="findManual">Make cards</button>
-      <p class="desc" data-t="dFind"></p>
-    </div>
+    <button id="find" hidden></button>
     <input id="photos" type="file" accept="image/*" multiple hidden>
     </div>
     <p id="status" aria-live="polite"></p>
@@ -309,7 +306,7 @@ const TEXT = {
   en: {
     titleA: 'Break the tiles,', titleB: 'guess the movie', setup: 'Setup', play: 'Play', topSetup: '⚙ Setup', topStart: '▶ Start game', topBack: '↩ Back to game',
     titlesLabel: 'Movie names, one per line', titlesPh: 'For example:\nHome Alone\nЁлки\nThe Lion King',
-    titlesHint: 'Type one movie per line. The name is the answer players must guess.',
+    titlesHint: 'Type one movie per line, then press "▶ Start game": a card appears for each name. Add a picture to each card and press "▶ Start game" again to play. The name is the answer players must guess.',
     dFind: 'Makes one card for every name. Then add a picture to each card: click the picture area or "Upload", or paste a link. A name typed twice is skipped. Adult pictures are blocked automatically.',
     dTiles: 'How many squares cover the picture. More tiles means a harder game.',
     dRound: 'How long players have to guess. When time runs out, the answer is shown. "No limit" means the clock just counts up.',
@@ -337,12 +334,12 @@ const TEXT = {
     find: 'Check movies & find scenes', photos: 'Add several pictures at once',
     photosHint: 'Choose many pictures in one go: each becomes a card named after its file. Fix the names on the cards.',
     tiles: 'Tiles', nTiles: '{n} tiles', roundTime: 'Round time', nMin: '{n} min',
-    typeFirst: 'Type the movie names, one per line, then press "Make cards".', addMovie: '+ Add movie', dAdd: 'Each click adds a card. Type the movie name on it, then add its picture: click the picture area or "Upload", or paste a link.',
+    typeFirst: 'Type the movie names, one per line, then press "▶ Start game".', addMovie: '+ Add movie', dAdd: 'Each click adds a card. Type the movie name on it, then add its picture: click the picture area or "Upload", or paste a link.',
     namePh: 'Movie name', needName: 'Type the movie name', needPic: 'Add a picture', needBoth: 'Type the name and add a picture', readyCard: 'Ready ✓', clickToAdd: 'Click to add a picture',
     picsBy: 'Pictures', picsAi: '🤖 AI finds them', picsManual: '✋ I add them',
     dPics: '"AI finds them": the game checks each movie and finds a real scene by itself. "I add them": no searching; each card gets an Upload button and a link box for your own picture.',
     sumNeedPic: '{n} without a picture', manualAll: 'Every card has a picture. Press Start game.',
-    manualCard: 'Add a picture: Upload, or paste a link.', findManual: 'Make cards', manualReady: 'Cards are ready. Add a picture to each one, then press Start game.',
+    manualCard: 'Add a picture: Upload, or paste a link.', findManual: 'Make cards', manualReady: 'Cards are ready. Add a picture to each one, then press "▶ Start game" again.',
     wikiDown: 'Wikipedia is not reachable from here: checking with Wikidata and Kinopoisk instead.',
     autoOpen: 'Auto-open a tile', everyN: 'every {n} s', everyMin: 'every 1 min', never: 'never', noLimit: 'No limit',
     shuffle: 'Shuffle the order', hide: 'Blur posters here (hover to peek)', start: 'Start game →',
@@ -377,7 +374,7 @@ const TEXT = {
   ru: {
     titleA: 'Разбей плитки,', titleB: 'угадай фильм', setup: 'Настройка', play: 'Игра', topSetup: '⚙ Настройка', topStart: '▶ Начать игру', topBack: '↩ Вернуться к игре',
     titlesLabel: 'Названия фильмов, по одному в строке', titlesPh: 'Например:\nОдин дома\nЁлки\nThe Lion King',
-    titlesHint: 'Пишите по одному фильму в строке. Название — это ответ, который угадывают игроки.',
+    titlesHint: 'Пишите по одному фильму в строке и нажмите «▶ Начать игру»: для каждого названия появится карточка. Добавьте в каждую картинку и снова нажмите «▶ Начать игру». Название — это ответ, который угадывают игроки.',
     dFind: 'Создаёт карточку для каждого названия. Затем добавьте картинку в каждую: нажмите на место для картинки или «Загрузить», либо вставьте ссылку. Повторное название пропускается. Картинки для взрослых блокируются автоматически.',
     dTiles: 'Сколько квадратов закрывает картинку. Чем больше плиток, тем сложнее игра.',
     dRound: 'Сколько времени есть на угадывание. Когда время выйдет, покажется ответ. «Без ограничения»: часы просто идут вперёд.',
@@ -405,12 +402,12 @@ const TEXT = {
     find: 'Проверить фильмы и найти кадры', photos: 'Добавить сразу несколько картинок',
     photosHint: 'Выберите сразу много картинок: каждая станет карточкой с именем файла. Исправьте названия на карточках.',
     tiles: 'Плитки', nTiles: '{n} плиток', roundTime: 'Время раунда', nMin: '{n} мин',
-    typeFirst: 'Впишите названия фильмов, по одному в строке, и нажмите «Создать карточки».', addMovie: '+ Добавить фильм', dAdd: 'Каждое нажатие добавляет карточку. Впишите в неё название фильма, затем добавьте картинку: нажмите на место для картинки или «Загрузить», либо вставьте ссылку.',
+    typeFirst: 'Впишите названия фильмов, по одному в строке, и нажмите «▶ Начать игру».', addMovie: '+ Добавить фильм', dAdd: 'Каждое нажатие добавляет карточку. Впишите в неё название фильма, затем добавьте картинку: нажмите на место для картинки или «Загрузить», либо вставьте ссылку.',
     namePh: 'Название фильма', needName: 'Впишите название фильма', needPic: 'Добавьте картинку', needBoth: 'Впишите название и добавьте картинку', readyCard: 'Готово ✓', clickToAdd: 'Нажмите, чтобы добавить картинку',
     picsBy: 'Картинки', picsAi: '🤖 Ищет ИИ', picsManual: '✋ Добавлю сам',
     dPics: '«Ищет ИИ»: игра проверяет каждый фильм и сама находит настоящий кадр. «Добавлю сам»: без поиска; у каждой карточки есть кнопка «Загрузить» и поле для ссылки на вашу картинку.',
     sumNeedPic: 'без картинки: {n}', manualAll: 'У всех карточек есть картинки. Нажмите «Начать игру».',
-    manualCard: 'Добавьте картинку: «Загрузить» или вставьте ссылку.', findManual: 'Создать карточки', manualReady: 'Карточки готовы. Добавьте картинку в каждую и нажмите «Начать игру».',
+    manualCard: 'Добавьте картинку: «Загрузить» или вставьте ссылку.', findManual: 'Создать карточки', manualReady: 'Карточки готовы. Добавьте картинку в каждую и снова нажмите «▶ Начать игру».',
     wikiDown: 'Википедия отсюда недоступна: проверяю через Wikidata и Кинопоиск.',
     autoOpen: 'Авто-открытие', everyN: 'каждые {n} с', everyMin: 'каждую минуту', never: 'никогда', noLimit: 'Без ограничения',
     shuffle: 'Перемешать порядок', hide: 'Размыть постеры здесь (наведите, чтобы увидеть)', start: 'Начать игру →',
@@ -492,7 +489,6 @@ const SETTINGS = ['grid','round','every'], CHECKS = ['shuffle','hide'];
 const picsMode = 'manual'; // no automatic search: the teacher adds every picture
 function showPics(){
   document.querySelectorAll('[data-pics]').forEach(b => { b.classList.toggle('on', b.dataset.pics === picsMode); b.setAttribute('aria-pressed', b.dataset.pics === picsMode); });
-  const f = document.querySelector('#find'); if(f) f.textContent = t(picsMode === 'manual' ? 'findManual' : 'find');
 }
 function save(){
   const s = {}; // only settings are kept between visits
@@ -1375,7 +1371,15 @@ function show(v){
 }
 $('#topSetup').addEventListener('click', () => show('setup'));
 $('#topBack').addEventListener('click', () => show('play'));
-$('#topStart').addEventListener('click', () => {
+$('#topStart').addEventListener('click', async () => {
+  // first press: the typed names become cards, so a picture can be added to each one
+  const before = items.map(it => it.q).join('\n');
+  await findAll();
+  if(items.map(it => it.q).join('\n') !== before || !items.some(playable)){
+    if(items.length && before === items.map(it => it.q).join('\n')) summary();
+    (items.length ? $('#list') : $('#status')).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    return;
+  }
   timedOut = {}; startGame();
   if($('#play').hidden) $('#status').scrollIntoView({ block: 'center', behavior: 'smooth' }); // nothing to play: show why
   else scrollTo(0, 0);
