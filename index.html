@@ -324,7 +324,6 @@ const TEXT = {
     safetyOff: 'The safety check could not start, so scenes are left out. Reload the page and try again.',
     unsafePic: 'This picture looks unsuitable (adult content), so it was not added.',
     cantCheck: "This picture can't be checked for safety from a link. Download it and use Upload instead.",
-    checkingPic: 'Checking the picture…',
     kpQuota: "Kinopoisk's daily limit is used up. Scenes will work again tomorrow.", kpFail: 'Kinopoisk did not answer. Using what Wikipedia has.',
     foundScenes: 'Found {n} scene(s).', noScenes: 'No scenes found: using the poster.', sceneN: 'scene {i} of {n}', posterOnly: 'poster (no scene found)', posterWord: 'poster',
     dPause: 'Stops the clock and the automatic tiles. Press again to carry on.',
@@ -337,6 +336,7 @@ const TEXT = {
     find: 'Check movies & find scenes', photos: 'Add several pictures at once',
     photosHint: 'Choose many pictures in one go: each becomes a card named after its file. Fix the names on the cards.',
     tiles: 'Tiles', nTiles: '{n} tiles', roundTime: 'Round time', nMin: '{n} min',
+    checkingPic: 'Checking the picture…',
     typeFirst: 'Type the movie names, one per line, then press "Make cards".', addMovie: '+ Add movie', dAdd: 'Each click adds a card. Type the movie name on it, then add its picture: click the picture area or "Upload", or paste a link.',
     namePh: 'Movie name', needName: 'Type the movie name', needPic: 'Add a picture', needBoth: 'Type the name and add a picture', readyCard: 'Ready ✓', clickToAdd: 'Click to add a picture',
     picsBy: 'Pictures', picsAi: '🤖 AI finds them', picsManual: '✋ I add them',
@@ -392,7 +392,6 @@ const TEXT = {
     safetyOff: 'Проверка безопасности не запустилась, поэтому кадры не используются. Обновите страницу и попробуйте снова.',
     unsafePic: 'Картинка похожа на неподходящую (взрослый контент), поэтому она не добавлена.',
     cantCheck: 'Картинку по ссылке нельзя проверить на безопасность. Скачайте её и нажмите «Загрузить».',
-    checkingPic: 'Проверяю картинку…',
     kpQuota: 'Дневной лимит Кинопоиска исчерпан. Кадры снова заработают завтра.', kpFail: 'Кинопоиск не ответил. Используются картинки из Википедии.',
     foundScenes: 'Найдено кадров: {n}.', noScenes: 'Кадров нет: используется постер.', sceneN: 'кадр {i} из {n}', posterOnly: 'постер (кадров нет)', posterWord: 'постер',
     dPause: 'Останавливает часы и авто-открытие плиток. Нажмите ещё раз, чтобы продолжить.',
@@ -405,6 +404,7 @@ const TEXT = {
     find: 'Проверить фильмы и найти кадры', photos: 'Добавить сразу несколько картинок',
     photosHint: 'Выберите сразу много картинок: каждая станет карточкой с именем файла. Исправьте названия на карточках.',
     tiles: 'Плитки', nTiles: '{n} плиток', roundTime: 'Время раунда', nMin: '{n} мин',
+    checkingPic: 'Проверяю картинку…',
     typeFirst: 'Впишите названия фильмов, по одному в строке, и нажмите «Создать карточки».', addMovie: '+ Добавить фильм', dAdd: 'Каждое нажатие добавляет карточку. Впишите в неё название фильма, затем добавьте картинку: нажмите на место для картинки или «Загрузить», либо вставьте ссылку.',
     namePh: 'Название фильма', needName: 'Впишите название фильма', needPic: 'Добавьте картинку', needBoth: 'Впишите название и добавьте картинку', readyCard: 'Готово ✓', clickToAdd: 'Нажмите, чтобы добавить картинку',
     picsBy: 'Картинки', picsAi: '🤖 Ищет ИИ', picsManual: '✋ Добавлю сам',
@@ -970,6 +970,8 @@ function renderList(){
     if(d) info = `<span class="bad">${esc(t(d.kind, { a: items[d.of].q }))}</span>`;
     else if(it.photo) info = cardInfo(it);
     else if(it.state === 'busy') info = t('working');
+    else if(it.checking) info = t('checkingPic');
+    else if(it.err && (it.photo || it.state === 'manual')) info = `<span class="bad">${esc(it.err)}</span>`;
     else if(it.state === 'manual') info = it.custom ? `<span class="ok">${t('yourImage')}</span>` : `<span class="bad">${t('manualCard')}</span>`;
     else if(it.state === 'no') info = `<span class="bad">${t(it.adult ? 'adultFilm' : it.custom ? 'notFoundCustom' : 'notFound')}</span>`;
     else if(it.state === 'ok') info = `<span class="ok">${esc(t('verified', { a: answerOf(it) }))}</span>` + (it.custom ? ' · ' + t('yourImage') : !c ? `<br><span class="bad">${t('noPoster')}</span>` : c.type === 'scene' ? `<br>${t('sceneN', { i: it.pick + 1, n: it.scenes })} · ${esc(c.src)}` : `<br>${t(it.scenes ? 'posterWord' : 'posterOnly')} · ${esc(c.src)}`);
@@ -1140,19 +1142,32 @@ function addCard(){
   const inp = [...document.querySelectorAll('#list input[data-act=name]')].pop();
   inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus({ preventScroll: true });
 }
+// a new picture shows on its card at once; the adult-content check runs meanwhile,
+// and a refused picture is taken off again with the reason on the card
+async function tryPicture(it, pic){
+  const prev = [it.custom, it.customOk];
+  it.custom = pic; it.customOk = ''; it.err = ''; it.checking = true;
+  renderList();
+  let bad = '';
+  try{ bad = await safeCustom(pic); }catch(e){ bad = 'cantCheck'; }
+  it.checking = false;
+  if(it.custom !== pic) return; // replaced again while this one was being checked
+  if(bad){ [it.custom, it.customOk] = prev; it.err = t(bad); setStatus(() => it.err); }
+  else { it.customOk = pic; summary(); }
+}
 $('#list').addEventListener('change', async e => {
   const el = e.target, card = el.closest('.card'); if(!card) return;
   const it = items[card.dataset.i];
   if(el.dataset.act === 'url'){
-    const u = el.value.trim(), bad = u ? await safeCustom(u) : '';
-    if(bad) setStatus(() => t(bad)); else { it.custom = u; it.customOk = u; if(u) summary(); }
+    const u = el.value.trim();
+    if(!u){ it.custom = ''; it.customOk = ''; it.err = ''; }
+    else await tryPicture(it, u);
   }
   if(el.dataset.act === 'name'){ it.q = el.value.trim(); save(); summary(); return; }
   if(el.dataset.act === 'file' && el.files[0]){
-    try{
-      const custom = await readImage(el.files[0]), bad = await safeCustom(custom);
-      if(bad) setStatus(() => t(bad)); else { it.custom = custom; it.customOk = custom; summary(); }
-    }catch(err){ setStatus(() => t('notImage', { f: el.files[0].name })); }
+    const f = el.files[0];
+    try{ await tryPicture(it, await readImage(f)); }
+    catch(err){ it.err = t('notImage', { f: f.name }); setStatus(() => it.err); }
   }
   renderList(); save();
 });
